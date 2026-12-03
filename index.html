@@ -38,6 +38,7 @@
   .spinner.light { border-color: rgba(255,255,255,.35); border-top-color: #fff; }
   .spinner.lg { width: 2.5rem; height: 2.5rem; border-width: 4px; }
   @keyframes spin { to { transform: rotate(360deg); } }
+  .ai-filled { border-color: #f59e0b !important; box-shadow: 0 0 0 3px rgba(245,158,11,.25); }
   .sheet-enter { animation: up .2s ease-out; }
   @keyframes up { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
 </style>
@@ -103,6 +104,11 @@
 
     <!-- ===== 快速記帳 ===== -->
     <section id="view-add" class="hidden space-y-4">
+      <div class="card space-y-3">
+        <button id="btnOcr" type="button" class="btn !bg-amber-500 !text-slate-900">📷 拍照/上傳憑證自動填入</button>
+        <input id="ocrFile" type="file" accept="image/*" class="hidden">
+        <div id="ocrStatus" class="hidden"></div>
+      </div>
       <div class="card space-y-4">
         <div>
           <span class="lbl">事業體</span>
@@ -170,6 +176,16 @@
         <div>
           <label class="lbl" for="fContact">往來對象（選填）</label>
           <select id="fContact" class="inp"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="lbl" for="fInvoice">發票號碼</label>
+            <input id="fInvoice" class="inp uppercase" type="text" maxlength="12" autocapitalize="characters" placeholder="AB12345678">
+          </div>
+          <div>
+            <label class="lbl" for="fTaxId">統編（賣方）</label>
+            <input id="fTaxId" class="inp" type="text" inputmode="numeric" maxlength="8" placeholder="8 位數字">
+          </div>
         </div>
         <div>
           <label class="lbl" for="fMemo">備註（選填）</label>
@@ -257,7 +273,8 @@
       date: 'date', entity: 'entity', type: 'type', kind: 'tx_kind',
       amount: 'amount', net: 'net_amount', taxType: 'tax_type', taxAmount: 'tax_amount',
       account: 'account_id', project: 'project_id', category: 'category_id',
-      contact: 'contact_id', memo: 'description'
+      contact: 'contact_id', memo: 'description',
+      invoiceNo: 'invoice_no', taxId: 'vendor_tax_id'
     },
 
     // 讀取時的欄位代碼（依序嘗試，取第一個有值的）
@@ -279,6 +296,7 @@
       receivable:   ['receivable', 'outstanding', 'balance_due', 'unpaid_amount'],
       contactId:    ['contact_id', 'id'],
       contactName:  ['contact_name', 'name', 'company_name', 'title'],
+      contactTaxId: ['tax_id', 'vat_no', 'ubn', 'vendor_tax_id'],
       txDate:       ['date', 'tx_date', 'transaction_date'],
       txType:       ['type', 'tx_type'],
       txKind:       ['tx_kind', 'kind', 'nature'],
@@ -337,7 +355,7 @@
    * ========================================================== */
   async function request(url, opt) {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 30000);
+    const timer = setTimeout(() => ctrl.abort(), (opt && opt.timeout) || 30000);
     try {
       const res = await fetch(url, Object.assign({ signal: ctrl.signal }, opt || {}));
       const text = await res.text();
@@ -359,9 +377,10 @@
     u.searchParams.set('action', 'getAll');
     return request(u.toString()).then(j => j.data);
   }
-  function apiPost(action, data) {
+  function apiPost(action, data, timeout) {
     return request(S.url, {
       method: 'POST',
+      timeout: timeout || 30000,
       headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // 簡單請求，避開 CORS 預檢
       body: JSON.stringify({ token: S.token, action: action, data: data })
     });
@@ -693,6 +712,138 @@
   const finalAmount = () => taxRate() === 0 ? num($('#fNet').value) : num($('#fTotal').value);
   const kindType = () => FS.kind === 'pass' ? FS.passDir : FS.kind;
 
+  /* ---------- AI 憑證辨識（拍照／相簿 → 壓縮 → Gemini → 自動填表） ---------- */
+  const OCR_MAX_SIDE = 1800;              // 長邊上限（px）
+  const OCR_TARGET_BYTES = 900 * 1024;    // 壓縮後目標大小
+  const OCR_BTN_HTML = '📷 拍照/上傳憑證自動填入';
+  let ocrPreviewUrl = '';
+
+  async function loadBitmap(file) {
+    if (window.createImageBitmap) {
+      try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { /* 改用 Image */ }
+    }
+    return await new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('無法讀取這張圖片，請改用 JPG／PNG 格式')); };
+      img.src = url;
+    });
+  }
+
+  async function compressImage(file) {
+    const bmp = await loadBitmap(file);
+    const w0 = bmp.width || bmp.naturalWidth, h0 = bmp.height || bmp.naturalHeight;
+    let scale = Math.min(1, OCR_MAX_SIDE / Math.max(w0, h0)), quality = 0.82, blob = null;
+    for (let i = 0; i < 4; i++) {
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(w0 * scale)); c.height = Math.max(1, Math.round(h0 * scale));
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);   // PNG 透明底改白底
+      ctx.drawImage(bmp, 0, 0, c.width, c.height);
+      blob = await new Promise(r => c.toBlob(r, 'image/jpeg', quality));
+      if (blob && blob.size <= OCR_TARGET_BYTES) break;
+      quality = Math.max(0.6, quality - 0.08); scale *= 0.85;
+    }
+    if (bmp.close) bmp.close();
+    if (!blob) throw new Error('圖片壓縮失敗');
+    return blob;
+  }
+
+  const blobToBase64 = blob => new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(',')[1]);
+    r.onerror = () => reject(new Error('讀取圖片失敗'));
+    r.readAsDataURL(blob);
+  });
+
+  function markAI(el) {
+    el.classList.add('ai-filled');
+    el.addEventListener('input', () => el.classList.remove('ai-filled'), { once: true });
+  }
+
+  function showOcrStatus(blob, html) {
+    if (blob) { if (ocrPreviewUrl) URL.revokeObjectURL(ocrPreviewUrl); ocrPreviewUrl = URL.createObjectURL(blob); }
+    const el = $('#ocrStatus');
+    el.innerHTML = '<div class="flex items-start gap-3 rounded-xl bg-slate-50 p-3">' +
+      (ocrPreviewUrl ? '<img src="' + ocrPreviewUrl + '" alt="" class="h-16 w-16 shrink-0 rounded-lg object-cover ring-1 ring-slate-200">' : '') +
+      '<div class="min-w-0 flex-1 text-sm">' + html + '</div></div>';
+    el.classList.remove('hidden');
+  }
+
+  function clearOcr() {
+    if (ocrPreviewUrl) { URL.revokeObjectURL(ocrPreviewUrl); ocrPreviewUrl = ''; }
+    $('#ocrStatus').classList.add('hidden'); $('#ocrStatus').innerHTML = '';
+    $$('.ai-filled').forEach(e => e.classList.remove('ai-filled'));
+    $('#fInvoice').value = ''; $('#fTaxId').value = '';
+  }
+
+  async function handleOcrFile(file) {
+    if (!file) return;
+    if (!/^image\//.test(file.type) && !/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name || '')) return toast('請選擇圖片檔');
+    const btn = $('#btnOcr');
+    btn.disabled = true; btn.innerHTML = spinner() + ' 壓縮圖片中…';
+    try {
+      const blob = await compressImage(file);
+      showOcrStatus(blob, '<p class="flex items-center gap-2 text-slate-600">' + spinner() + 'AI 辨識中，約需 5–15 秒…</p>');
+      btn.innerHTML = spinner() + ' AI 辨識中…';
+      const b64 = await blobToBase64(blob);
+      const res = await apiPost('ocrReceipt', { mimeType: 'image/jpeg', imageBase64: b64 }, 60000);
+      applyOcr(res.result);
+    } catch (e) {
+      if (e.code === 401) { doLogout('密碼已失效或錯誤，請重新登入'); return; }
+      showOcrStatus(null, '<p class="font-medium text-rose-700">辨識失敗</p><p class="text-xs text-slate-600">' + esc(e.message) + '</p>' +
+        '<p class="mt-1 text-xs text-slate-500">可重拍一次，或直接手動輸入。</p>');
+    } finally {
+      btn.disabled = false; btn.innerHTML = OCR_BTN_HTML;
+      $('#ocrFile').value = '';
+    }
+  }
+
+  function applyOcr(r) {
+    if (!r.is_receipt) {
+      showOcrStatus(null, '<p class="font-medium text-amber-700">這張圖片看起來不是發票或收據</p><p class="text-xs text-slate-500">請重新拍攝，確保單據完整、清晰。</p>');
+      return;
+    }
+    const filled = [], missing = [];
+    const set = (el, v, label) => {
+      if (v === null || v === undefined || v === '') { missing.push(label); return; }
+      el.value = v; markAI(el); filled.push(label);
+    };
+
+    set($('#fDate'), r.date, '日期');
+
+    // 有稅額 → 應稅；否則視為免稅／收據，直接填總額
+    const taxable = r.tax_amount !== null && r.tax_amount > 0;
+    const cfg = CONFIG.taxTypes.find(t => taxable ? t.rate > 0 : t.rate === 0);
+    if (cfg) { $('#fTaxType').value = cfg.value; markAI($('#fTaxType')); }
+    updateTaxUI();
+    if (taxable) {
+      set($('#fNet'), r.net_amount, '未稅金額');
+      set($('#fTax'), r.tax_amount, '稅額');
+      set($('#fTotal'), r.total_amount, '含稅總額');
+    } else {
+      set($('#fNet'), r.total_amount !== null ? r.total_amount : r.net_amount, '金額');
+    }
+    calcTax('summary');   // 只更新下方「實際金額」，不覆蓋 AI 填入的稅額
+
+    set($('#fInvoice'), r.invoice_number, '發票號碼');
+    set($('#fTaxId'), r.seller_tax_id, '統編');
+    set($('#fMemo'), r.summary, '摘要品項');
+
+    // 若往來對象資料有統編，自動帶入
+    if (r.seller_tax_id) {
+      const c = S.contacts.find(x => String(pick(x, F.contactTaxId)) === r.seller_tax_id);
+      if (c) { $('#fContact').value = String(pick(c, F.contactId)); markAI($('#fContact')); filled.push('往來對象'); }
+    }
+
+    let h = '<p class="font-medium text-emerald-700">✓ 已自動填入，請核對橘框欄位後再送出</p>' +
+      '<p class="mt-0.5 text-xs text-slate-600">已填：' + esc(filled.join('、') || '無') + '</p>';
+    if (missing.length) h += '<p class="text-xs text-slate-500">未辨識：' + esc(missing.join('、')) + '（請手動補上）</p>';
+    (r.warnings || []).forEach(w => { h += '<p class="mt-1 text-xs text-amber-700">⚠ ' + esc(w) + '</p>'; });
+    showOcrStatus(null, h);
+  }
+
   async function saveTx() {
     const amount = finalAmount();
     const account = $('#fAccount').value, category = $('#fCategory').value, project = $('#fProject').value;
@@ -701,6 +852,9 @@
     if (!category) return toast('請選擇會計科目');
     if (!account) return toast('請選擇資金帳戶');
     if (FS.kind === 'pass' && !project) return toast('代收代付必須選擇關聯案件');
+    const invoiceNo = $('#fInvoice').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const taxId = $('#fTaxId').value.replace(/\D/g, '');
+    if (taxId && taxId.length !== 8) return toast('統編必須是 8 位數字');
 
     const ent = CONFIG.entities.find(e => e.key === FS.entity);
     const rate = taxRate();
@@ -717,6 +871,8 @@
     d[W.category] = category;
     if (project) d[W.project] = project;
     if ($('#fContact').value) d[W.contact] = $('#fContact').value;
+    if (invoiceNo) d[W.invoiceNo] = invoiceNo;
+    if (taxId) d[W.taxId] = taxId;
     if ($('#fMemo').value.trim()) d[W.memo] = $('#fMemo').value.trim();
 
     const btn = $('#btnSave');
@@ -725,11 +881,13 @@
       const res = await apiPost('addTransaction', d);
       lsSet('lastAccount_' + FS.entity, account);
       // 檢查重要欄位是否真的寫進試算表
-      const must = [W.type, W.amount, W.account, W.category, W.project].concat(FS.kind === 'pass' ? [W.kind] : []);
+      const must = [W.type, W.amount, W.account, W.category, W.project].concat(FS.kind === 'pass' ? [W.kind] : [])
+        .concat(d[W.invoiceNo] ? [W.invoiceNo] : []).concat(d[W.taxId] ? [W.taxId] : []);
       const lost = must.filter(k => d[k] !== undefined && !(k in (res.record || {})));
       if (lost.length) toast('已儲存 ' + res.id + '，但試算表缺少欄位：' + lost.join('、'), 6000);
       else toast('✓ 已儲存 ' + res.id);
       $('#fNet').value = ''; $('#fTax').value = ''; $('#fTotal').value = ''; $('#fMemo').value = '';
+      clearOcr();
       calcTax('net');
       loadData(false);
     } catch (e) {
@@ -852,6 +1010,8 @@
     $('#fTotal').addEventListener('input', () => calcTax('total'));
     $('#fAccount').addEventListener('change', e => lsSet('lastAccount_' + FS.entity, e.target.value));
     $('#btnSave').addEventListener('click', saveTx);
+    $('#btnOcr').addEventListener('click', () => $('#ocrFile').click());
+    $('#ocrFile').addEventListener('change', e => handleOcrFile(e.target.files[0]));
     $('#projSearch').addEventListener('input', renderProjects);
 
     $$('.nav-btn').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
