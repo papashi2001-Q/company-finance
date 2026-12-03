@@ -967,6 +967,10 @@
     const missing = txKeys ? Object.keys(W).map(k => W[k]).filter(c => !txKeys.includes(c)) : null;
     const h = '<div class="space-y-4 text-sm">' +
       '<div class="rounded-xl bg-slate-50 p-3"><p class="text-xs text-slate-500">已連線的後端</p><p class="break-all text-xs">' + esc(S.url) + '</p></div>' +
+      (isStandalone ? '' : inAppBrowser
+        ? '<div class="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">你目前在 LINE／Facebook 等 App 內建瀏覽器，無法加入主畫面。請點右上角選單，選「以預設瀏覽器開啟」或「用 Chrome 開啟」，再安裝。</div>'
+        : deferredInstall ? '<button id="btnInstall" class="btn !bg-amber-500 !text-slate-900">📲 安裝到主畫面</button>'
+        : '<div class="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">安裝方式：Chrome 右上角 ⋮ 選單 →「安裝應用程式」或「加到主畫面」。</div>') +
       '<button id="btnReload" class="btn !bg-slate-700">重新載入資料</button>' +
       '<details class="rounded-xl bg-slate-50 p-3"><summary class="cursor-pointer font-medium">欄位對應診斷</summary>' +
       '<div class="mt-2 space-y-2 text-xs text-slate-600 break-all">' +
@@ -979,6 +983,8 @@
       '<button id="btnLogout" class="btn !bg-rose-600">登出並清除此裝置的密碼</button></div>';
     openSheet('設定', h);
     $('#btnReload').onclick = () => { closeSheet(); loadData(); };
+    const bi = $('#btnInstall');
+    if (bi) bi.onclick = async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; closeSheet(); };
     $('#btnLogout').onclick = () => { if (confirm('確定要登出嗎？')) doLogout(); };
   }
 
@@ -1028,6 +1034,17 @@
     const saved = lsGet(LS.entity);
     if (saved === 'life' || saved === 'shop') { S.entity = saved; setSeg('#entitySeg', saved); FS.entity = saved; setSeg('#fEntity', saved); }
   }
+
+  // PWA：註冊 Service Worker（Android Chrome 以此判斷可安裝）
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+  }
+  // 捕捉「可安裝」事件，讓設定面板能一鍵安裝
+  let deferredInstall = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; });
+  window.addEventListener('appinstalled', () => { deferredInstall = null; toast('✓ 已安裝到主畫面'); });
+  const inAppBrowser = /Line\/|FBAN|FBAV|Instagram|MicroMessenger|; wv\)/i.test(navigator.userAgent);
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
   // 啟動：有儲存的憑證就自動登入
   (function boot() {
