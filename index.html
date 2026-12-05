@@ -18,6 +18,8 @@
     .inp { @apply w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-base text-slate-900 outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-100 disabled:text-slate-500; }
     .lbl { @apply mb-1 block text-sm font-medium text-slate-600; }
     .btn { @apply flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3.5 text-base font-semibold text-white active:scale-[.98] disabled:opacity-60; }
+    .btn-sm { @apply rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white active:scale-[.97] disabled:opacity-60; }
+    .btn-ghost { @apply rounded-lg bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700 active:scale-[.97] disabled:opacity-60; }
     .card { @apply rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200; }
     .seg-d { @apply grid gap-1 rounded-xl bg-slate-800 p-1; }
     .seg-d button { @apply rounded-lg py-2 text-sm font-medium text-slate-300; }
@@ -27,6 +29,7 @@
     .seg-l button.on { @apply bg-slate-900 text-white shadow; }
     .nav-btn { @apply flex flex-col items-center gap-0.5 py-2 text-xs text-slate-500; }
     .nav-btn.on { @apply font-semibold text-slate-900; }
+    .badge { @apply rounded-full px-2 py-0.5 text-[11px] font-medium; }
   }
 </style>
 <style>
@@ -45,7 +48,6 @@
 </head>
 <body class="text-slate-900">
 
-<!-- 開機載入中 -->
 <div id="boot" class="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-slate-100">
   <span class="spinner lg"></span>
   <p class="text-sm text-slate-500">載入中…</p>
@@ -57,7 +59,7 @@
     <div class="mb-8 text-center">
       <img src="icon-192.png" alt="" class="mx-auto mb-4 h-20 w-20 rounded-2xl shadow">
       <h1 class="text-2xl font-bold">收支與案件管理</h1>
-      <p class="mt-1 text-sm text-slate-500">生命禮儀 × 金城金香舖</p>
+      <p class="mt-1 text-sm text-slate-500">生命禮儀 × 金誠金香鋪</p>
     </div>
     <form id="loginForm" class="card space-y-4" autocomplete="off">
       <div>
@@ -89,7 +91,7 @@
       <div id="entitySeg" class="seg-d grid-cols-3">
         <button data-val="all" class="on">全部</button>
         <button data-val="life">生命禮儀</button>
-        <button data-val="shop">金城金香舖</button>
+        <button data-val="shop">金誠金香鋪</button>
       </div>
     </div>
   </header>
@@ -109,12 +111,13 @@
         <input id="ocrFile" type="file" accept="image/*" class="hidden">
         <div id="ocrStatus" class="hidden"></div>
       </div>
+
       <div class="card space-y-4">
         <div>
           <span class="lbl">事業體</span>
           <div id="fEntity" class="seg-l grid-cols-2">
             <button data-val="life" class="on">生命禮儀</button>
-            <button data-val="shop">金城金香舖</button>
+            <button data-val="shop">金誠金香鋪</button>
           </div>
         </div>
         <div>
@@ -148,6 +151,13 @@
           <label class="lbl" for="fAccount">資金帳戶</label>
           <select id="fAccount" class="inp"></select>
         </div>
+        <div>
+          <span class="lbl">款項狀態</span>
+          <div id="fPay" class="seg-l grid-cols-2">
+            <button data-val="paid" class="on" id="fPayA">已付款</button>
+            <button data-val="unpaid" id="fPayB">未付款</button>
+          </div>
+        </div>
       </div>
 
       <div class="card space-y-4">
@@ -169,7 +179,7 @@
             <input id="fTotal" class="inp" type="number" inputmode="decimal" step="any" placeholder="0">
           </div>
         </div>
-        <p id="fSummary" class="rounded-xl bg-slate-50 px-3 py-2 text-center text-sm text-slate-600">實際收付金額：NT$ 0</p>
+        <p id="fSummary" class="rounded-xl bg-slate-50 px-3 py-2 text-center text-sm text-slate-600">實際金額：NT$ 0</p>
       </div>
 
       <div class="card space-y-4">
@@ -183,12 +193,19 @@
             <input id="fInvoice" class="inp uppercase" type="text" maxlength="12" autocapitalize="characters" placeholder="AB12345678">
           </div>
           <div>
-            <label class="lbl" for="fTaxId">統編（賣方）</label>
+            <label class="lbl" for="fTaxId">對方統編</label>
             <input id="fTaxId" class="inp" type="text" inputmode="numeric" maxlength="8" placeholder="8 位數字">
           </div>
         </div>
+        <div id="fSaveImgWrap" class="hidden">
+          <label class="flex items-start gap-2 text-sm text-slate-600">
+            <input id="fSaveImg" type="checkbox" checked class="mt-0.5 h-5 w-5">
+            <span>把憑證照片存到我的雲端硬碟，並在「Invoices」建立憑證紀錄</span>
+          </label>
+        </div>
+        <p class="text-xs text-slate-400">填了發票號碼（或勾選存照片）時，會自動在 Invoices 建立憑證，並關聯到這筆明細。</p>
         <div>
-          <label class="lbl" for="fMemo">備註（選填）</label>
+          <label class="lbl" for="fMemo">摘要備註（選填）</label>
           <textarea id="fMemo" rows="2" class="inp" placeholder="例如：火化費、花藝尾款…"></textarea>
         </div>
       </div>
@@ -198,27 +215,82 @@
 
     <!-- ===== 案件與明細 ===== -->
     <section id="view-proj" class="hidden space-y-4">
+      <button id="btnNewProj" class="btn">＋ 新增案件</button>
       <div id="partialNote" class="hidden rounded-xl bg-amber-50 px-4 py-3 text-xs text-amber-800">
-        目前統計僅依「最近 100 筆」明細計算，可能偏低。請依說明更新後端（回傳 all_transactions）。
+        目前統計僅依「最近 100 筆」明細計算，可能偏低。請更新後端（回傳 all_transactions）。
+      </div>
+      <div id="pFilter" class="seg-l grid-cols-3">
+        <button data-val="active" class="on">進行中</button><button data-val="closed">已結案</button><button data-val="all">全部</button>
       </div>
       <div>
-        <h2 class="mb-2 text-sm font-semibold text-slate-500">進行中案件</h2>
-        <input id="projSearch" class="inp mb-3" type="search" placeholder="搜尋案件名稱、客戶、編號">
+        <h2 id="projHead" class="mb-2 text-sm font-semibold text-slate-500">進行中案件</h2>
+        <input id="projSearch" class="inp mb-3" type="search" placeholder="搜尋案件名稱、家屬、編號">
         <div id="projList" class="space-y-3"></div>
       </div>
-      <div>
-        <h2 class="mb-2 text-sm font-semibold text-slate-500">最近收支明細</h2>
-        <div id="logList" class="card !p-0 divide-y divide-slate-100"></div>
+    </section>
+
+    <!-- ===== 收支明細 ===== -->
+    <section id="view-logs" class="hidden space-y-3">
+      <div class="card space-y-3">
+        <div class="flex items-center gap-2">
+          <button id="lPrev" class="btn-ghost shrink-0" aria-label="上個月">‹</button>
+          <input id="lYm" type="month" class="inp text-center">
+          <button id="lNext" class="btn-ghost shrink-0" aria-label="下個月">›</button>
+        </div>
+        <div class="flex gap-2"><button id="lNow" class="btn-ghost flex-1">本月</button><button id="lAll" class="btn-ghost flex-1">全部月份</button></div>
+        <input id="lSearch" class="inp" type="search" placeholder="搜尋科目、案件、對象、備註、編號">
+        <div id="lFilter" class="seg-l grid-cols-2"><button data-val="all" class="on">全部</button><button data-val="unsettled">只看未收／未付</button></div>
       </div>
+      <div id="lSummary" class="grid grid-cols-3 gap-2"></div>
+      <div id="logList" class="card !p-0 divide-y divide-slate-100"></div>
+      <button id="lMore" class="btn-ghost hidden w-full">顯示更多</button>
+    </section>
+
+    <!-- ===== 損益報表 ===== -->
+    <section id="view-report" class="hidden space-y-3">
+      <button data-back class="btn-ghost">← 返回</button>
+      <div class="card space-y-3">
+        <div id="rMode" class="seg-l grid-cols-2"><button data-val="month" class="on">月報</button><button data-val="year">年報</button></div>
+        <div class="flex items-center gap-2">
+          <button id="rPrev" class="btn-ghost shrink-0" aria-label="上一期">‹</button>
+          <input id="rYm" type="month" class="inp text-center">
+          <input id="rYear" type="number" class="inp hidden text-center" min="2000" max="2100">
+          <button id="rNext" class="btn-ghost shrink-0" aria-label="下一期">›</button>
+        </div>
+        <div id="rBasis" class="seg-l grid-cols-2"><button data-val="accrual" class="on">權責（含未收付）</button><button data-val="cash">現金（僅已收付）</button></div>
+      </div>
+      <div id="reportBody" class="space-y-3"></div>
+    </section>
+
+    <!-- ===== 往來對象 ===== -->
+    <section id="view-contacts" class="hidden space-y-3">
+      <div class="flex items-center gap-2"><button data-back class="btn-ghost">← 返回</button><button id="cNew" class="btn-sm ml-auto">＋ 新增</button></div>
+      <input id="cSearch" class="inp" type="search" placeholder="搜尋姓名、電話、統編">
+      <div id="cRole" class="seg-l grid-cols-4"><button data-val="all" class="on">全部</button><button data-val="client">家屬</button><button data-val="vendor">廠商</button><button data-val="staff">員工</button></div>
+      <div id="contactList" class="card !p-0 divide-y divide-slate-100"></div>
+    </section>
+
+    <!-- ===== 憑證清單 ===== -->
+    <section id="view-invoices" class="hidden space-y-3">
+      <button data-back class="btn-ghost">← 返回</button>
+      <input id="iSearch" class="inp" type="search" placeholder="搜尋發票號碼、對象、統編">
+      <div id="iDir" class="seg-l grid-cols-3"><button data-val="all" class="on">全部</button><button data-val="取得">取得（支出）</button><button data-val="開立">開立（收入）</button></div>
+      <div id="invList" class="card !p-0 divide-y divide-slate-100"></div>
+    </section>
+
+    <!-- ===== 更多功能 ===== -->
+    <section id="view-more" class="hidden space-y-4">
+      <div id="moreBody"></div>
     </section>
   </main>
 
-  <!-- 底部導覽（拇指易及） -->
   <nav class="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white safe-b">
-    <div class="mx-auto grid max-w-xl grid-cols-3">
+    <div class="mx-auto grid max-w-xl grid-cols-5">
       <button class="nav-btn on" data-tab="dash"><span class="text-xl">🏠</span>首頁</button>
       <button class="nav-btn" data-tab="add"><span class="text-xl">✏️</span>記帳</button>
-      <button class="nav-btn" data-tab="proj"><span class="text-xl">📋</span>案件與明細</button>
+      <button class="nav-btn" data-tab="logs"><span class="text-xl">🧾</span>明細</button>
+      <button class="nav-btn" data-tab="proj"><span class="text-xl">📋</span>案件</button>
+      <button class="nav-btn" data-tab="more"><span class="text-xl">⋯</span>更多</button>
     </div>
   </nav>
 </div>
@@ -226,7 +298,7 @@
 <!-- 底部彈出面板 -->
 <div id="sheet" class="fixed inset-0 z-40 hidden">
   <div id="sheetMask" class="absolute inset-0 bg-slate-900/50"></div>
-  <div class="sheet-enter absolute inset-x-0 bottom-0 mx-auto max-h-[85vh] max-w-xl overflow-y-auto rounded-t-3xl bg-white p-5 safe-b">
+  <div class="sheet-enter absolute inset-x-0 bottom-0 mx-auto max-h-[88vh] max-w-xl overflow-y-auto rounded-t-3xl bg-white p-5 safe-b">
     <div class="mb-3 flex items-center justify-between">
       <h3 id="sheetTitle" class="text-lg font-bold"></h3>
       <button id="sheetClose" class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-lg" aria-label="關閉">✕</button>
@@ -235,7 +307,6 @@
   </div>
 </div>
 
-<!-- 提示訊息 -->
 <div id="toast" class="pointer-events-none fixed inset-x-4 bottom-24 z-50 mx-auto hidden max-w-sm rounded-xl bg-slate-900 px-4 py-3 text-center text-sm text-white shadow-lg"></div>
 
 <script>
@@ -243,93 +314,87 @@
   'use strict';
 
   /* ==========================================================
-   * 設定區 —— 欄位代碼若與你的試算表不同，只需修改這裡
+   * 設定區 —— 欄位代碼、固定文字（已依你的試算表設定）
    * ========================================================== */
   const CONFIG = {
-    // 事業體：value 是寫入試算表 entity 欄位的值；aliases 是讀取時視為同一事業體的字樣
     entities: [
-      { key: 'life', label: '生命禮儀',   value: 'LIFE', aliases: ['life', '生命禮儀', '禮儀'] },
-      { key: 'shop', label: '金城金香舖', value: 'SHOP', aliases: ['shop', '金城金香舖', '金香舖', '金城'] }
+      { key: 'life', label: '生命禮儀',   value: '生命禮儀',   aliases: ['生命禮儀', '禮儀', 'life'] },
+      { key: 'shop', label: '金誠金香鋪', value: '金誠金香鋪', aliases: ['金誠金香鋪', '金香鋪', '金誠', '金城金香舖', '金香舖', '金城', 'shop'] }
     ],
-    sharedAliases: ['both', 'all', 'common', 'shared', '共用', '通用', '全部'],
-    shopProjectId: 'SHOP-00',               // 金香舖固定關聯案件
-    shopProjectPrefix: 'SHOP',              // 以此開頭的案件編號視為金香舖
+    sharedAliases: ['共用', '通用', 'both', 'all', 'shared', 'common', '全部'],
+    shopProjectId: 'SHOP-00',
+    shopProjectPrefix: 'SHOP',
 
-    incomeWords:  ['income', 'in', '收入'],
-    expenseWords: ['expense', 'out', '支出'],
-    passWords:    ['pass_through', 'passthrough', 'advance', '代收代付', '代墊'],
-    passWriteValue: '代收代付',             // 代收代付交易寫入 tx_kind 的值
-    closedWords:  ['closed', 'done', 'completed', 'cancelled', 'canceled', '結案', '已結案', '完成', '已完成', '取消', '已取消'],
-    cancelledWords: ['cancelled', 'canceled', '取消', '已取消'],
-
-    // 課稅別：value 為寫入 tax_type 欄位的值
+    V: { income: '收入', expense: '支出', paid: '已付款', received: '已收款', unpaid: '未付款', unreceived: '未收款', invoiceIn: '取得', invoiceOut: '開立' },
+    incomeWords: ['收入', 'income', 'in'],
+    expenseWords: ['支出', 'expense', 'out'],
+    passCatWords: ['代收代付', 'pass_through', 'passthrough'],         // 科目「類別屬性」等於這些 → 代收代付
+    unsettledWords: ['未收款', '未付款', '待收', '待付', '應收', '應付'],
+    closedWords: ['已結案', '結案', '已取消', '取消', 'closed', 'done', 'completed', 'cancelled'],
+    cancelledWords: ['已取消', '取消', 'cancelled'],
+    projectStatuses: ['執行中', '已結案', '已取消'],
+    CS: { pending: '待審核', approved: '已核准', rejected: '已駁回', paid: '已撥款' },
+    roleClient: '家屬/客戶', roleVendor: '供應商/協力廠商', roleStaff: '內部員工',
     taxTypes: [
       { value: '應稅5%', label: '應稅 5%',     rate: 0.05 },
       { value: '免稅',   label: '免稅／不課稅', rate: 0 }
     ],
+    defaultCreatedBy: '老闆',
 
-    // 寫入 Transactions 時使用的欄位代碼（試算表沒有的欄位會被後端忽略）
+    // 寫入試算表時使用的欄位代碼
     W: {
-      date: 'date', entity: 'entity', type: 'type', kind: 'tx_kind',
-      amount: 'amount', net: 'net_amount', taxType: 'tax_type', taxAmount: 'tax_amount',
-      account: 'account_id', project: 'project_id', category: 'category_id',
-      contact: 'contact_id', memo: 'description',
-      invoiceNo: 'invoice_no', taxId: 'vendor_tax_id'
+      tx: { date: 'date', entity: 'business_unit', type: 'tx_type', net: 'amount_untaxed', taxType: 'tax_type', taxAmount: 'tax_amount',
+            amount: 'amount_total', account: 'account_id', project: 'project_id', category: 'category_id', contact: 'contact_id',
+            payStatus: 'payment_status', memo: 'note', createdBy: 'created_by', id: 'tx_id' },
+      proj: { name: 'project_name', entity: 'business_unit', client: 'client_id', contract: 'contract_amount', start: 'start_date',
+              end: 'end_date', status: 'status', manager: 'manager', note: 'note', id: 'project_id' },
+      tr: { date: 'date', from: 'from_account_id', to: 'to_account_id', amount: 'amount', fee: 'fee', note: 'note' },
+      claim: { date: 'apply_date', emp: 'employee_id', entity: 'business_unit', amount: 'total_amount' },
+      con: { name: 'name', role: 'role', taxId: 'tax_id', phone: 'phone', bank: 'bank_info', note: 'note' }
     },
 
     // 讀取時的欄位代碼（依序嘗試，取第一個有值的）
     F: {
-      entity:       ['entity', 'company', 'business_unit', 'biz_unit', 'org'],
-      accountId:    ['account_id', 'id'],
-      accountName:  ['account_name', 'name', 'title'],
-      accountType:  ['account_type', 'type', 'kind'],
-      balance:      ['current_balance'],
-      catId:        ['category_id', 'id'],
-      catName:      ['category_name', 'name', 'title'],
-      catType:      ['type', 'category_type', 'kind', 'direction'],
-      projectId:    ['project_id', 'id'],
-      projectName:  ['project_name', 'project_title', 'title', 'name'],
-      customer:     ['customer_name', 'client_name', 'family_name', 'deceased_name', 'contact_name'],
-      status:       ['status', 'project_status'],
-      projDate:     ['service_date', 'funeral_date', 'start_date', 'created_at'],
-      contract:     ['contract_amount', 'total_amount', 'quote_amount', 'contract_total', 'amount'],
-      receivable:   ['receivable', 'outstanding', 'balance_due', 'unpaid_amount'],
-      contactId:    ['contact_id', 'id'],
-      contactName:  ['contact_name', 'name', 'company_name', 'title'],
-      contactTaxId: ['tax_id', 'vat_no', 'ubn', 'vendor_tax_id'],
-      txDate:       ['date', 'tx_date', 'transaction_date'],
-      txType:       ['type', 'tx_type'],
-      txKind:       ['tx_kind', 'kind', 'nature'],
-      txAmount:     ['amount', 'total_amount'],
-      txAccount:    ['account_id'],
-      txProject:    ['project_id'],
-      txCategory:   ['category_id'],
-      txMemo:       ['description', 'memo', 'note', 'remark']
+      entity: ['business_unit'], active: ['is_active'],
+      accountId: ['account_id'], accountName: ['account_name'], accountType: ['account_type'], balance: ['current_balance'],
+      catId: ['category_id'], catName: ['category_name'], catType: ['type'],
+      projectId: ['project_id'], projectName: ['project_name'], clientId: ['client_id'], status: ['status'],
+      projStart: ['start_date'], projEnd: ['end_date'], contract: ['contract_amount'], manager: ['manager'], projNote: ['note'],
+      contactId: ['contact_id'], contactName: ['name'], contactRole: ['role'], contactTaxId: ['tax_id'], contactPhone: ['phone'], contactBank: ['bank_info'], contactNote: ['note'],
+      txId: ['tx_id'], txDate: ['date'], txType: ['tx_type'], txAmount: ['amount_total'], txNet: ['amount_untaxed'],
+      txAccount: ['account_id'], txProject: ['project_id'], txCategory: ['category_id'], txContact: ['contact_id'],
+      txStatus: ['payment_status'], txMemo: ['note'], txInvoice: ['invoice_id'], txClaim: ['claim_id'], txTaxType: ['tax_type'], txTax: ['tax_amount'], txBy: ['created_by'],
+      invId: ['invoice_id'], invNo: ['invoice_no'], invDir: ['direction'], invEntity: ['business_unit'], invDate: ['invoice_date'], invTax: ['counterparty_tax_id'], invAmt: ['amount_total'], invImg: ['image_url'], invStatus: ['status'],
+      trId: ['transfer_id'], trDate: ['date'], trFrom: ['from_account_id'], trTo: ['to_account_id'], trAmount: ['amount'], trFee: ['fee'], trNote: ['note'],
+      clId: ['claim_id'], clDate: ['apply_date'], clEmp: ['employee_id'], clEntity: ['business_unit'], clAmount: ['total_amount'],
+      clStatus: ['status'], clPaidDate: ['paid_date'], clPaidAcc: ['paid_account_id']
     }
   };
-  const F = CONFIG.F, W = CONFIG.W;
+  const F = CONFIG.F, W = CONFIG.W, V = CONFIG.V, CS = CONFIG.CS;
 
   /* ==========================================================
    * 工具
    * ========================================================== */
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
-  const LS = { url: 'gas_url', token: 'gas_token', entity: 'ui_entity' };
+  const LS = { url: 'gas_url', token: 'gas_token', entity: 'ui_entity', by: 'created_by' };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const num = v => { const n = Number(String(v == null ? '' : v).replace(/,/g, '')); return isNaN(n) ? 0 : n; };
   const fmt = n => new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 0 }).format(Math.round(n));
   const money = n => (n < 0 ? '-' : '') + 'NT$ ' + fmt(Math.abs(n));
   const pick = (o, cands, d) => {
-    if (!o) return d === undefined ? '' : d;
-    for (const k of cands) if (o[k] !== undefined && o[k] !== null && o[k] !== '') return o[k];
+    if (o) for (const k of cands) if (o[k] !== undefined && o[k] !== null && o[k] !== '') return o[k];
     return d === undefined ? '' : d;
   };
   const low = v => String(v == null ? '' : v).trim().toLowerCase();
-  const spinner = (cls) => '<span class="spinner ' + (cls || '') + '"></span>';
+  const inList = (list, v) => list.map(low).includes(low(v));
+  const spinner = cls => '<span class="spinner ' + (cls || '') + '"></span>';
   const todayStr = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const lsDel = k => { try { localStorage.removeItem(k); } catch (e) {} };
+  const createdBy = () => lsGet(LS.by) || CONFIG.defaultCreatedBy;
+  const val = id => ($('#' + id) ? $('#' + id).value.trim() : '');
 
   let toastTimer;
   function toast(msg, ms) {
@@ -345,10 +410,11 @@
   const S = {
     url: '', token: '', data: null, entity: 'all', tab: 'dash',
     loading: false, lastLoad: 0, openProject: null, partial: false,
-    accounts: [], categories: [], projects: [], contacts: [], txs: [],
-    accMap: {}, catMap: {}, projMap: {}, conMap: {}, stats: {}
+    accounts: [], categories: [], projects: [], contacts: [], txs: [], allTx: [], transfers: [], claims: [], invoices: [],
+    accMap: {}, catMap: {}, projMap: {}, conMap: {}, invMap: {}, taxMap: {}, stats: {},
+    ocrBlob: null, ocrB64: ''
   };
-  const FS = { entity: 'life', kind: 'expense', passDir: 'expense' };
+  const FS = { entity: 'life', kind: 'expense', passDir: 'expense', paid: true };
 
   /* ==========================================================
    * API
@@ -377,17 +443,21 @@
     u.searchParams.set('action', 'getAll');
     return request(u.toString()).then(j => j.data);
   }
-  function apiPost(action, data, timeout) {
+  // o: { timeout, invoice }
+  function apiPost(action, data, o) {
+    o = o || {};
+    const body = { token: S.token, action: action, data: data, by: createdBy() };
+    if (o.invoice) body.invoice = o.invoice;
     return request(S.url, {
       method: 'POST',
-      timeout: timeout || 30000,
+      timeout: o.timeout || 30000,
       headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // 簡單請求，避開 CORS 預檢
-      body: JSON.stringify({ token: S.token, action: action, data: data })
+      body: JSON.stringify(body)
     });
   }
 
   /* ==========================================================
-   * 事業體判斷
+   * 事業體／科目／狀態判斷
    * ========================================================== */
   function normEntity(v) {
     const s = low(v);
@@ -396,6 +466,8 @@
     for (const e of CONFIG.entities) if (e.aliases.some(a => low(a) === s) || low(e.value) === s) return e.key;
     return null;
   }
+  const entLabel = k => { const e = CONFIG.entities.find(x => x.key === k); return e ? e.label : '共用'; };
+  const entValue = k => CONFIG.entities.find(x => x.key === k).value;
   function projectEntity(p) {
     const e = normEntity(pick(p, F.entity));
     if (e && e !== 'both') return e;
@@ -403,6 +475,7 @@
   }
   const accountEntity = a => normEntity(pick(a, F.entity));
   const categoryEntity = c => normEntity(pick(c, F.entity));
+  const isActive = o => String(pick(o, F.active, true)).toUpperCase() !== 'FALSE';
   function txEntity(t) {
     const e = normEntity(pick(t, F.entity));
     if (e) return e;
@@ -412,14 +485,25 @@
     const ae = a ? accountEntity(a) : null;
     return ae && ae !== 'both' ? ae : null;
   }
-  // 目前上方篩選是否包含此項目（沒有事業體資訊或共用 → 一律顯示）
   const inFilter = e => S.entity === 'all' || !e || e === 'both' || e === S.entity;
   const inEntity = (e, target) => !e || e === 'both' || e === target;
 
-  const txType = t => { const s = low(pick(t, F.txType)); return CONFIG.incomeWords.includes(s) ? 'income' : CONFIG.expenseWords.includes(s) ? 'expense' : ''; };
-  const isPass = t => CONFIG.passWords.map(low).includes(low(pick(t, F.txKind)));
-  const isClosed = st => CONFIG.closedWords.map(low).includes(low(st));
-  const isCancelled = st => CONFIG.cancelledWords.map(low).includes(low(st));
+  const txType = t => { const s = pick(t, F.txType); return inList(CONFIG.incomeWords, s) ? 'income' : inList(CONFIG.expenseWords, s) ? 'expense' : ''; };
+  const isUnsettled = t => inList(CONFIG.unsettledWords, pick(t, F.txStatus));
+  // 科目類別：收入 → income；代收代付 → pass；其他（營業成本、營業費用…）→ expense
+  function catKind(c) {
+    if (!c) return '';
+    const s = pick(c, F.catType);
+    if (!s) return '';
+    if (inList(CONFIG.incomeWords, s)) return 'income';
+    if (inList(CONFIG.passCatWords, s)) return 'pass';
+    return 'expense';
+  }
+  const isPassTx = t => catKind(S.catMap[String(pick(t, F.txCategory))]) === 'pass';
+  const isClosed = st => inList(CONFIG.closedWords, st);
+  const isCancelled = st => inList(CONFIG.cancelledWords, st);
+  const isRole = (c, re) => re.test(String(pick(c, F.contactRole)));
+  const contactName = id => { const c = S.conMap[String(id)]; return c ? String(pick(c, F.contactName)) : ''; };
 
   /* ==========================================================
    * 資料處理
@@ -428,46 +512,67 @@
     const d = S.data;
     S.accounts = d.accounts || []; S.categories = d.categories || [];
     S.projects = d.projects || []; S.contacts = d.contacts || [];
-    S.txs = d.transactions || [];
+    S.txs = d.transactions || []; S.transfers = d.transfers || []; S.claims = d.expense_claims || []; S.invoices = d.invoices || [];
     S.accMap = {}; S.catMap = {}; S.projMap = {}; S.conMap = {};
     S.accounts.forEach(a => S.accMap[String(pick(a, F.accountId))] = a);
     S.categories.forEach(c => S.catMap[String(pick(c, F.catId))] = c);
     S.projects.forEach(p => S.projMap[String(pick(p, F.projectId))] = p);
     S.contacts.forEach(c => S.conMap[String(pick(c, F.contactId))] = c);
+    S.invMap = {}; S.invoices.forEach(v => S.invMap[String(pick(v, F.invId))] = v);
+    S.taxMap = {}; S.contacts.forEach(c => { const t = String(pick(c, F.contactTaxId)); if (t) S.taxMap[t] = c; });
 
-    const all = d.all_transactions || d.transactions || [];
+    S.allTx = d.all_transactions || d.transactions || [];
     S.partial = !d.all_transactions;
     S.stats = {};
-    all.forEach(t => {
+    S.allTx.forEach(t => {
       const pid = String(pick(t, F.txProject));
       if (!pid) return;
-      const st = S.stats[pid] || (S.stats[pid] = { income: 0, cost: 0, advOut: 0, advIn: 0 });
-      const a = num(pick(t, F.txAmount)), ty = txType(t), pass = isPass(t);
-      if (ty === 'income') { if (pass) st.advIn += a; else st.income += a; }
-      else if (ty === 'expense') { if (pass) st.advOut += a; else st.cost += a; }
+      const st = S.stats[pid] || (S.stats[pid] = { incomeNet: 0, incomeCash: 0, incomeUnrecv: 0, costNet: 0, advOut: 0, advIn: 0 });
+      const ty = txType(t), pass = isPassTx(t), total = num(pick(t, F.txAmount));
+      const netRaw = pick(t, F.txNet), net = netRaw === '' ? total : num(netRaw);
+      if (ty === 'income') {
+        if (pass) st.advIn += total;
+        else if (isUnsettled(t)) st.incomeUnrecv += total;
+        else { st.incomeCash += total; st.incomeNet += net; }
+      } else if (ty === 'expense') {
+        if (pass) st.advOut += total; else st.costNet += net;
+      }
     });
   }
 
   function projectInfo(p) {
     const id = String(pick(p, F.projectId));
-    const st = S.stats[id] || { income: 0, cost: 0, advOut: 0, advIn: 0 };
+    const st = S.stats[id] || { incomeNet: 0, incomeCash: 0, incomeUnrecv: 0, costNet: 0, advOut: 0, advIn: 0 };
     const contract = num(pick(p, F.contract));
-    const explicit = pick(p, F.receivable);
-    const outstanding = explicit !== '' ? Math.max(0, num(explicit)) : (contract > 0 ? Math.max(0, contract - st.income) : 0);
-    const advance = st.advOut - st.advIn;
-    const profit = (contract > 0 ? contract : st.income) - st.cost;
     const status = String(pick(p, F.status));
+    const clientId = String(pick(p, F.clientId));
     return {
-      id: id, name: String(pick(p, F.projectName)) || id, customer: String(pick(p, F.customer)),
-      status: status, date: String(pick(p, F.projDate)).slice(0, 10), entity: projectEntity(p),
-      contract: contract, income: st.income, cost: st.cost, advance: advance, profit: profit,
-      outstanding: outstanding, closed: isClosed(status), cancelled: isCancelled(status)
+      id: id, name: String(pick(p, F.projectName)) || id, clientId: clientId, customer: contactName(clientId),
+      status: status, start: String(pick(p, F.projStart)).slice(0, 10), end: String(pick(p, F.projEnd)).slice(0, 10),
+      manager: String(pick(p, F.manager)), note: String(pick(p, F.projNote)),
+      entity: projectEntity(p), contract: contract,
+      income: st.incomeNet, cost: st.costNet, advance: st.advOut - st.advIn,
+      profit: (contract > 0 ? contract : st.incomeNet) - st.costNet,
+      received: st.incomeCash,
+      outstanding: contract > 0 ? Math.max(0, contract - st.incomeCash) : st.incomeUnrecv,
+      closed: isClosed(status), cancelled: isCancelled(status)
     };
   }
 
-  const receivableList = () => S.projects.map(projectInfo)
-    .filter(i => i.entity === 'life' && inFilter(i.entity) && !i.cancelled && i.outstanding > 0)
-    .sort((a, b) => b.outstanding - a.outstanding);
+  // 應收：有合約的案件 → 合約 − 已收；另加「沒有合約金額的案件／無案件」上已登記的未收款
+  function receivables() {
+    const projects = S.projects.map(projectInfo)
+      .filter(i => i.entity === 'life' && inFilter(i.entity) && !i.cancelled && i.contract > 0 && i.outstanding > 0)
+      .sort((a, b) => b.outstanding - a.outstanding);
+    const txs = S.allTx.filter(t => txType(t) === 'income' && isUnsettled(t) && inFilter(txEntity(t)));
+    const extra = txs.filter(t => { const p = S.projMap[String(pick(t, F.txProject))]; return !(p && num(pick(p, F.contract)) > 0); });
+    const total = projects.reduce((s, i) => s + i.outstanding, 0) + extra.reduce((s, t) => s + num(pick(t, F.txAmount)), 0);
+    return { projects: projects, txs: txs, total: total, count: projects.length + extra.length };
+  }
+  function payables() {
+    const txs = S.allTx.filter(t => txType(t) === 'expense' && isUnsettled(t) && inFilter(txEntity(t)));
+    return { txs: txs, total: txs.reduce((s, t) => s + num(pick(t, F.txAmount)), 0) };
+  }
 
   /* ==========================================================
    * 載入資料
@@ -477,7 +582,7 @@
     S.loading = true;
     $('#errBanner').classList.add('hidden');
     $('#btnRefresh').classList.add('animate-spin');
-    if (!S.data) { renderDash(); } // 顯示載入中
+    if (!S.data) renderDash();
     if (!silent) renderLogs(true);
     try {
       S.data = await apiGetAll(S.url, S.token);
@@ -542,55 +647,57 @@
   /* ==========================================================
    * 版面切換
    * ========================================================== */
-  const TITLES = { dash: '首頁', add: '快速記帳', proj: '案件與明細' };
+  const TITLES = { dash: '首頁', add: '快速記帳', logs: '收支明細', proj: '案件', more: '更多功能', report: '損益報表', contacts: '往來對象', invoices: '憑證清單' };
+  const NAV_OF = { report: 'more', contacts: 'more', invoices: 'more' };
   function setTab(tab) {
     S.tab = tab;
-    ['dash', 'add', 'proj'].forEach(t => $('#view-' + t).classList.toggle('hidden', t !== tab));
-    $$('.nav-btn').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    Object.keys(TITLES).forEach(t => $('#view-' + t).classList.toggle('hidden', t !== tab));
+    $$('.nav-btn').forEach(b => b.classList.toggle('on', b.dataset.tab === (NAV_OF[tab] || tab)));
     $('#pageTitle').textContent = TITLES[tab];
     window.scrollTo(0, 0);
     if (tab === 'add') {
       if (S.entity !== 'all' && FS.entity !== S.entity) { FS.entity = S.entity; setSeg('#fEntity', FS.entity); }
       refreshFormOptions();
     }
+    if (tab === 'logs') renderLogs(false);
+    if (tab === 'report') renderReport();
+    if (tab === 'contacts') renderContacts();
+    if (tab === 'invoices') renderInvoices();
   }
+
   function bindSeg(sel, cb) {
     $(sel).addEventListener('click', ev => {
       const b = ev.target.closest('button'); if (!b) return;
       setSeg(sel, b.dataset.val); cb(b.dataset.val);
     });
   }
-  function setSeg(sel, val) { $$(sel + ' button').forEach(b => b.classList.toggle('on', b.dataset.val === val)); }
+  function setSeg(sel, v) { $$(sel + ' button').forEach(b => b.classList.toggle('on', b.dataset.val === v)); }
 
   /* ==========================================================
    * 首頁
    * ========================================================== */
-  function accountIcon(a) {
-    const s = low(pick(a, F.accountName) + ' ' + pick(a, F.accountType));
-    return /零用|現金|cash|petty/.test(s) ? '💵' : '🏦';
-  }
+  const accountIcon = a => /現金|零用|cash|petty/i.test(pick(a, F.accountName) + ' ' + pick(a, F.accountType)) ? '💵' : '🏦';
+
   function renderDash() {
     const el = $('#dashBody');
     if (!S.data) { el.innerHTML = '<div class="flex flex-col items-center gap-3 py-20 text-sm text-slate-500">' + spinner('lg') + '載入資料中…</div>'; return; }
-    const accts = S.accounts.filter(a => inFilter(accountEntity(a)));
+    const accts = S.accounts.filter(a => isActive(a) && inFilter(accountEntity(a)));
     const total = accts.reduce((s, a) => s + num(pick(a, F.balance)), 0);
-    const rec = receivableList();
-    const recTotal = rec.reduce((s, i) => s + i.outstanding, 0);
+    const rec = receivables(), pay = payables();
 
-    let h = '<div class="card bg-slate-900 !text-white ring-0" style="background:#0f172a">' +
+    let h = '<div class="card ring-0 text-white" style="background:#0f172a">' +
       '<p class="text-sm text-slate-300">' + (S.entity === 'all' ? '全部' : esc(entLabel(S.entity))) + '・資金總額</p>' +
       '<p class="mt-1 text-3xl font-bold tracking-tight">' + money(total) + '</p></div>';
+    h += pnlCard();
 
     h += '<div><h2 class="mb-2 mt-2 text-sm font-semibold text-slate-500">資金帳戶</h2>';
     if (!accts.length) h += '<div class="card text-center text-sm text-slate-500">沒有帳戶資料</div>';
     else {
       h += '<div class="grid grid-cols-2 gap-3">';
       accts.forEach(a => {
-        const bal = num(pick(a, F.balance));
-        const e = accountEntity(a);
-        h += '<div class="card">' +
-          '<div class="flex items-center justify-between"><span class="text-xl">' + accountIcon(a) + '</span>' +
-          (e && e !== 'both' && S.entity === 'all' ? '<span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">' + esc(entLabel(e)) + '</span>' : '') + '</div>' +
+        const bal = num(pick(a, F.balance)), e = accountEntity(a);
+        h += '<div class="card"><div class="flex items-center justify-between"><span class="text-xl">' + accountIcon(a) + '</span>' +
+          '<span class="badge bg-slate-100 text-slate-600">' + esc(e && e !== 'both' ? entLabel(e) : '共用') + '</span></div>' +
           '<p class="mt-2 truncate text-sm text-slate-600">' + esc(pick(a, F.accountName) || pick(a, F.accountId)) + '</p>' +
           '<p class="mt-0.5 text-lg font-bold ' + (bal < 0 ? 'text-rose-600' : '') + '">' + money(bal) + '</p></div>';
       });
@@ -600,34 +707,77 @@
 
     h += '<button id="btnRecv" class="mt-2 flex w-full items-center justify-between rounded-2xl bg-amber-50 px-4 py-4 text-left ring-1 ring-amber-200 active:scale-[.99]">' +
       '<div><p class="text-sm font-medium text-amber-800">⏰ 未收款（應收）總額</p>' +
-      '<p class="mt-1 text-2xl font-bold text-amber-900">' + money(recTotal) + '</p>' +
-      '<p class="mt-0.5 text-xs text-amber-700">' + (rec.length ? rec.length + ' 件案件尚有尾款，點擊查看' : '目前沒有未收款項') + '</p></div>' +
+      '<p class="mt-1 text-2xl font-bold text-amber-900">' + money(rec.total) + '</p>' +
+      '<p class="mt-0.5 text-xs text-amber-700">' + (rec.count ? rec.count + ' 筆待收，點擊查看' : '目前沒有未收款項') + '</p></div>' +
       '<span class="text-2xl text-amber-700">›</span></button>';
 
-    el.innerHTML = h;
-    $('#btnRecv').onclick = openReceivables;
-  }
-  const entLabel = k => { const e = CONFIG.entities.find(x => x.key === k); return e ? e.label : '共用'; };
+    h += '<button id="btnPay" class="flex w-full items-center justify-between rounded-2xl bg-sky-50 px-4 py-4 text-left ring-1 ring-sky-200 active:scale-[.99]">' +
+      '<div><p class="text-sm font-medium text-sky-800">📤 未付款（應付）總額</p>' +
+      '<p class="mt-1 text-2xl font-bold text-sky-900">' + money(pay.total) + '</p>' +
+      '<p class="mt-0.5 text-xs text-sky-700">' + (pay.txs.length ? pay.txs.length + ' 筆待付，點擊查看' : '目前沒有未付款項') + '</p></div>' +
+      '<span class="text-2xl text-sky-700">›</span></button>';
 
-  function openReceivables() {
-    const rec = receivableList();
+    el.innerHTML = h;
+    $('#btnRecv').onclick = () => openUnsettled('recv');
+    $('#btnPay').onclick = () => openUnsettled('pay');
+    const bp = $('#btnPnl'); if (bp) bp.onclick = () => { RP.mode = 'month'; RP.ym = ym0(); setTab('report'); };
+  }
+
+  function txBriefRow(t, btnLabel, btnStatus) {
+    const cat = S.catMap[String(pick(t, F.txCategory))], pid = String(pick(t, F.txProject)), pr = S.projMap[pid];
+    const who = contactName(pick(t, F.txContact));
+    const sub = [String(pick(t, F.txDate)).slice(5, 10), pr ? (pick(pr, F.projectName) || pid) : pid, who, pick(t, F.txMemo)].filter(Boolean).join('・');
+    return '<div class="flex items-center gap-3 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">' +
+      '<div class="min-w-0 flex-1"><p class="truncate font-medium">' + esc(cat ? pick(cat, F.catName) : '未分類') + '</p>' +
+      '<p class="truncate text-xs text-slate-500">' + esc(sub) + '</p>' +
+      '<p class="mt-0.5 font-semibold">' + money(num(pick(t, F.txAmount))) + '</p></div>' +
+      (pick(t, F.txClaim) ? '<span class="shrink-0 text-center text-xs text-slate-500">請款單<br>' + esc(pick(t, F.txClaim)) + '<br>待撥款</span>'
+        : '<button class="btn-sm shrink-0" data-settle="' + esc(pick(t, F.txId)) + '" data-status="' + esc(btnStatus) + '">' + esc(btnLabel) + '</button>') + '</div>';
+  }
+
+  function openUnsettled(kind) {
     let h = '';
-    if (!rec.length) h = '<p class="py-8 text-center text-slate-500">🎉 目前沒有未收款項</p>';
-    else {
-      h = '<div class="space-y-3">';
-      rec.forEach(i => {
-        h += '<button data-pid="' + esc(i.id) + '" class="w-full rounded-xl bg-slate-50 p-3 text-left ring-1 ring-slate-200 active:bg-slate-100">' +
-          '<div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="truncate font-semibold">' + esc(i.name) + '</p>' +
-          '<p class="truncate text-xs text-slate-500">' + esc(i.id) + (i.customer ? '・' + esc(i.customer) : '') + '</p></div>' +
-          '<p class="shrink-0 text-lg font-bold text-amber-700">' + money(i.outstanding) + '</p></div>' +
-          '<p class="mt-1 text-xs text-slate-500">合約 ' + money(i.contract) + '　已收 ' + money(i.income) + '</p></button>';
-      });
-      h += '</div>';
+    if (kind === 'recv') {
+      const r = receivables();
+      if (!r.count && !r.txs.length) h = '<p class="py-8 text-center text-slate-500">🎉 目前沒有未收款項</p>';
+      if (r.projects.length) {
+        h += '<p class="mb-2 text-sm font-semibold text-slate-500">案件尾款（合約金額 − 已收）</p><div class="space-y-3">';
+        r.projects.forEach(i => {
+          h += '<button data-pid="' + esc(i.id) + '" class="w-full rounded-xl bg-slate-50 p-3 text-left ring-1 ring-slate-200 active:bg-slate-100">' +
+            '<div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="truncate font-semibold">' + esc(i.name) + '</p>' +
+            '<p class="truncate text-xs text-slate-500">' + esc(i.id) + (i.customer ? '・' + esc(i.customer) : '') + '</p></div>' +
+            '<p class="shrink-0 text-lg font-bold text-amber-700">' + money(i.outstanding) + '</p></div>' +
+            '<p class="mt-1 text-xs text-slate-500">合約 ' + money(i.contract) + '　已收 ' + money(i.received) + '</p></button>';
+        });
+        h += '</div>';
+      }
+      if (r.txs.length) {
+        h += '<p class="mb-2 mt-5 text-sm font-semibold text-slate-500">已登記、尚未收到的款項</p><div class="space-y-3">';
+        r.txs.forEach(t => { h += txBriefRow(t, '標記已收款', V.received); });
+        h += '</div>';
+      }
+      openSheet('未收款（應收）', h);
+    } else {
+      const p = payables();
+      if (!p.txs.length) h = '<p class="py-8 text-center text-slate-500">🎉 目前沒有未付款項</p>';
+      else { h = '<div class="space-y-3">'; p.txs.forEach(t => { h += txBriefRow(t, '標記已付款', V.paid); }); h += '</div>'; }
+      openSheet('未付款（應付）', h);
     }
-    openSheet('未收款案件（' + rec.length + '）', h);
     $$('#sheetBody [data-pid]').forEach(b => b.onclick = () => {
       S.openProject = b.dataset.pid; closeSheet(); setTab('proj'); renderProjects();
       const el = $('[data-card="' + CSS.escape(S.openProject) + '"]'); if (el) el.scrollIntoView({ block: 'center' });
+    });
+    $$('#sheetBody [data-settle]').forEach(b => b.onclick = async () => {
+      b.disabled = true; b.innerHTML = spinner('light');
+      try {
+        await apiPost('updateTxStatus', { tx_id: b.dataset.settle, payment_status: b.dataset.status });
+        toast('✓ 已更新，帳戶餘額已重新計算');
+        await loadData(true);
+        openUnsettled(kind);
+      } catch (e) {
+        if (e.code === 401) return doLogout('密碼已失效或錯誤，請重新登入');
+        toast('更新失敗：' + e.message, 5000); b.disabled = false; b.textContent = kind === 'recv' ? '標記已收款' : '標記已付款';
+      }
     });
   }
 
@@ -640,6 +790,7 @@
       items.map(i => '<option value="' + esc(i.v) + '">' + esc(i.l) + '</option>').join('');
     if (prev && items.some(i => String(i.v) === prev)) sel.value = prev;
   }
+  const kindType = () => FS.kind === 'pass' ? FS.passDir : FS.kind;
 
   function refreshFormOptions() {
     if (!S.data) return;
@@ -649,53 +800,47 @@
     const sel = $('#fProject'), hint = $('#fProjHint');
     if (ent === 'shop') {
       const p = S.projMap[CONFIG.shopProjectId];
-      const label = CONFIG.shopProjectId + (p ? '　' + (pick(p, F.projectName) || '') : '　金香舖營運');
-      fillSelect(sel, [{ v: CONFIG.shopProjectId, l: label }], null);
+      fillSelect(sel, [{ v: CONFIG.shopProjectId, l: CONFIG.shopProjectId + '　' + (p ? pick(p, F.projectName) : '金香鋪營運') }], null);
       sel.value = CONFIG.shopProjectId; sel.disabled = true;
-      hint.textContent = '金香舖固定關聯 ' + CONFIG.shopProjectId; hint.classList.remove('hidden');
+      hint.textContent = '金香鋪固定關聯 ' + CONFIG.shopProjectId; hint.classList.remove('hidden');
     } else {
       const list = S.projects.map(projectInfo).filter(i => i.entity === 'life' && !i.closed)
         .map(i => ({ v: i.id, l: i.name + (i.customer ? '（' + i.customer + '）' : '') + '・' + i.id }));
       fillSelect(sel, list, FS.kind === 'pass' ? '請選擇案件（代收代付必填）' : '（無案件／公司一般收支）');
-      sel.disabled = false;
-      hint.classList.add('hidden');
+      sel.disabled = false; hint.classList.add('hidden');
     }
 
-    // 會計科目：依事業體、收支類型連動過濾
-    const wantKind = FS.kind === 'pass' ? FS.passDir : FS.kind;
-    let cats = S.categories.filter(c => inEntity(categoryEntity(c), ent));
-    cats = cats.filter(c => {
-      if (FS.kind === 'pass') return true;
-      const s = low(pick(c, F.catType));
-      const k = CONFIG.incomeWords.includes(s) ? 'income' : CONFIG.expenseWords.includes(s) ? 'expense' : '';
-      return !k || k === wantKind;
-    });
-    fillSelect($('#fCategory'), cats.map(c => ({ v: pick(c, F.catId), l: pick(c, F.catName) || pick(c, F.catId) })), '請選擇科目');
+    // 會計科目：依事業體 ＋ 收支類型（科目的「類別屬性」）連動過濾
+    const cats = S.categories.filter(c => isActive(c) && inEntity(categoryEntity(c), ent))
+      .filter(c => { const k = catKind(c); return !k || k === FS.kind; });
+    fillSelect($('#fCategory'), cats.map(c => ({ v: pick(c, F.catId), l: pick(c, F.catName) + (FS.kind === 'pass' ? '' : '') })), cats.length ? '請選擇科目' : '（此類型沒有可用科目）');
 
     // 資金帳戶
-    let accts = S.accounts.filter(a => inEntity(accountEntity(a), ent));
-    if (!accts.length) accts = S.accounts;
+    let accts = S.accounts.filter(a => isActive(a) && inEntity(accountEntity(a), ent));
+    if (!accts.length) accts = S.accounts.filter(isActive);
     fillSelect($('#fAccount'), accts.map(a => ({ v: pick(a, F.accountId), l: pick(a, F.accountName) || pick(a, F.accountId) })), null);
     const last = lsGet('lastAccount_' + ent);
     if (last && accts.some(a => String(pick(a, F.accountId)) === last)) $('#fAccount').value = last;
 
     // 往來對象
-    fillSelect($('#fContact'), S.contacts.map(c => ({ v: pick(c, F.contactId), l: pick(c, F.contactName) || pick(c, F.contactId) })), '（不指定）');
+    fillSelect($('#fContact'), S.contacts.filter(isActive).map(c => ({ v: pick(c, F.contactId), l: pick(c, F.contactName) || pick(c, F.contactId) })), '（不指定）');
 
     // 課稅別
-    if (!$('#fTaxType').options.length) {
-      fillSelect($('#fTaxType'), CONFIG.taxTypes.map(t => ({ v: t.value, l: t.label })), null);
-    }
+    if (!$('#fTaxType').options.length) fillSelect($('#fTaxType'), CONFIG.taxTypes.map(t => ({ v: t.value, l: t.label })), null);
+
+    // 款項狀態文字依收／支切換
+    const inc = kindType() === 'income';
+    $('#fPayA').textContent = inc ? V.received : V.paid;
+    $('#fPayB').textContent = inc ? V.unreceived : V.unpaid;
     updateTaxUI();
   }
 
   const taxRate = () => { const t = CONFIG.taxTypes.find(x => x.value === $('#fTaxType').value); return t ? t.rate : 0; };
-
   function updateTaxUI() {
     const rate = taxRate();
     $('#fTaxWrap').classList.toggle('hidden', rate === 0);
     $('#fNetLbl').textContent = rate === 0 ? '金額' : '未稅金額';
-    calcTax('net');
+    calcTax('type');
   }
   function calcTax(from) {
     const rate = taxRate();
@@ -707,14 +852,69 @@
       else { const tax = Math.round(net * rate); taxEl.value = tax; totEl.value = net + tax; }
     } else if (from === 'tax') { totEl.value = net + num(taxEl.value); }
     else if (from === 'total') { taxEl.value = Math.round((num(totEl.value) - net) * 100) / 100; }
-    $('#fSummary').textContent = '實際' + (kindType() === 'income' ? '收入' : '支出') + '金額：' + money(finalAmount());
+    $('#fSummary').textContent = '實際' + (kindType() === 'income' ? '收入' : '支出') + '金額：' + money(finalAmount()) +
+      (FS.paid ? '' : '（尚未收付，暫不計入帳戶餘額）');
   }
   const finalAmount = () => taxRate() === 0 ? num($('#fNet').value) : num($('#fTotal').value);
-  const kindType = () => FS.kind === 'pass' ? FS.passDir : FS.kind;
+
+  async function saveTx() {
+    const amount = finalAmount();
+    const account = $('#fAccount').value, category = $('#fCategory').value, project = $('#fProject').value;
+    if (!(amount > 0)) return toast('請輸入大於 0 的金額');
+    if (!$('#fDate').value) return toast('請選擇日期');
+    if (!category) return toast('請選擇會計科目');
+    if (!account) return toast('請選擇資金帳戶');
+    if (FS.kind === 'pass' && !project) return toast('代收代付必須選擇關聯案件');
+    const invoiceNo = $('#fInvoice').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const taxId = $('#fTaxId').value.replace(/\D/g, '');
+    if (taxId && taxId.length !== 8) return toast('統編必須是 8 位數字');
+
+    const income = kindType() === 'income', rate = taxRate();
+    const T = W.tx, d = {};
+    d[T.date] = $('#fDate').value;
+    d[T.entity] = entValue(FS.entity);
+    d[T.type] = income ? V.income : V.expense;
+    d[T.net] = num($('#fNet').value);
+    d[T.taxType] = $('#fTaxType').value;
+    d[T.taxAmount] = rate === 0 ? 0 : num($('#fTax').value);
+    d[T.amount] = amount;
+    d[T.account] = account;
+    d[T.category] = category;
+    if (project) d[T.project] = project;
+    if ($('#fContact').value) d[T.contact] = $('#fContact').value;
+    d[T.payStatus] = FS.paid ? (income ? V.received : V.paid) : (income ? V.unreceived : V.unpaid);
+    if ($('#fMemo').value.trim()) d[T.memo] = $('#fMemo').value.trim();
+    d[T.createdBy] = createdBy();
+
+    // 憑證：有發票號碼，或勾選存照片 → 同時建立 Invoices 紀錄
+    const wantImg = !!(S.ocrB64 && $('#fSaveImg').checked);
+    let invoice = null;
+    if (invoiceNo || wantImg) {
+      invoice = { invoice_no: invoiceNo, direction: income ? V.invoiceOut : V.invoiceIn, invoice_date: $('#fDate').value, counterparty_tax_id: taxId };
+      if (wantImg) invoice.image = { mimeType: 'image/jpeg', base64: S.ocrB64 };
+    }
+
+    const btn = $('#btnSave');
+    btn.disabled = true; btn.innerHTML = spinner('light') + ' 儲存中…';
+    try {
+      const res = await apiPost('addTransaction', d, { invoice: invoice, timeout: wantImg ? 60000 : 30000 });
+      lsSet('lastAccount_' + FS.entity, account);
+      const must = [T.type, T.amount, T.account, T.category, T.payStatus].concat(project ? [T.project] : []);
+      const lost = must.filter(k => d[k] !== undefined && !(k in (res.record || {})));
+      if (lost.length) toast('已儲存 ' + res.id + '，但試算表缺少欄位：' + lost.join('、'), 6000);
+      else toast('✓ 已儲存 ' + res.id + (res.invoice_id ? '（憑證 ' + res.invoice_id + '）' : ''), 3500);
+      $('#fNet').value = ''; $('#fTax').value = ''; $('#fTotal').value = ''; $('#fMemo').value = '';
+      clearOcr(); calcTax('net');
+      loadData(false);
+    } catch (e) {
+      if (e.code === 401) doLogout('密碼已失效或錯誤，請重新登入');
+      else toast('儲存失敗：' + e.message, 6000);
+    } finally { btn.disabled = false; btn.textContent = '儲存這筆記帳'; }
+  }
 
   /* ---------- AI 憑證辨識（拍照／相簿 → 壓縮 → Gemini → 自動填表） ---------- */
-  const OCR_MAX_SIDE = 1800;              // 長邊上限（px）
-  const OCR_TARGET_BYTES = 900 * 1024;    // 壓縮後目標大小
+  const OCR_MAX_SIDE = 1800;
+  const OCR_TARGET_BYTES = 900 * 1024;
   const OCR_BTN_HTML = '📷 拍照/上傳憑證自動填入';
   let ocrPreviewUrl = '';
 
@@ -730,7 +930,6 @@
       img.src = url;
     });
   }
-
   async function compressImage(file) {
     const bmp = await loadBitmap(file);
     const w0 = bmp.width || bmp.naturalWidth, h0 = bmp.height || bmp.naturalHeight;
@@ -739,7 +938,7 @@
       const c = document.createElement('canvas');
       c.width = Math.max(1, Math.round(w0 * scale)); c.height = Math.max(1, Math.round(h0 * scale));
       const ctx = c.getContext('2d');
-      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);   // PNG 透明底改白底
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
       ctx.drawImage(bmp, 0, 0, c.width, c.height);
       blob = await new Promise(r => c.toBlob(r, 'image/jpeg', quality));
       if (blob && blob.size <= OCR_TARGET_BYTES) break;
@@ -749,19 +948,16 @@
     if (!blob) throw new Error('圖片壓縮失敗');
     return blob;
   }
-
   const blobToBase64 = blob => new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result).split(',')[1]);
     r.onerror = () => reject(new Error('讀取圖片失敗'));
     r.readAsDataURL(blob);
   });
-
   function markAI(el) {
     el.classList.add('ai-filled');
     el.addEventListener('input', () => el.classList.remove('ai-filled'), { once: true });
   }
-
   function showOcrStatus(blob, html) {
     if (blob) { if (ocrPreviewUrl) URL.revokeObjectURL(ocrPreviewUrl); ocrPreviewUrl = URL.createObjectURL(blob); }
     const el = $('#ocrStatus');
@@ -770,14 +966,14 @@
       '<div class="min-w-0 flex-1 text-sm">' + html + '</div></div>';
     el.classList.remove('hidden');
   }
-
   function clearOcr() {
     if (ocrPreviewUrl) { URL.revokeObjectURL(ocrPreviewUrl); ocrPreviewUrl = ''; }
+    S.ocrBlob = null; S.ocrB64 = '';
     $('#ocrStatus').classList.add('hidden'); $('#ocrStatus').innerHTML = '';
+    $('#fSaveImgWrap').classList.add('hidden');
     $$('.ai-filled').forEach(e => e.classList.remove('ai-filled'));
     $('#fInvoice').value = ''; $('#fTaxId').value = '';
   }
-
   async function handleOcrFile(file) {
     if (!file) return;
     if (!/^image\//.test(file.type) && !/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name || '')) return toast('請選擇圖片檔');
@@ -788,7 +984,8 @@
       showOcrStatus(blob, '<p class="flex items-center gap-2 text-slate-600">' + spinner() + 'AI 辨識中，約需 5–15 秒…</p>');
       btn.innerHTML = spinner() + ' AI 辨識中…';
       const b64 = await blobToBase64(blob);
-      const res = await apiPost('ocrReceipt', { mimeType: 'image/jpeg', imageBase64: b64 }, 60000);
+      const res = await apiPost('ocrReceipt', { mimeType: 'image/jpeg', imageBase64: b64 }, { timeout: 60000 });
+      S.ocrBlob = blob; S.ocrB64 = b64;
       applyOcr(res.result);
     } catch (e) {
       if (e.code === 401) { doLogout('密碼已失效或錯誤，請重新登入'); return; }
@@ -799,9 +996,9 @@
       $('#ocrFile').value = '';
     }
   }
-
   function applyOcr(r) {
     if (!r.is_receipt) {
+      S.ocrB64 = ''; S.ocrBlob = null;
       showOcrStatus(null, '<p class="font-medium text-amber-700">這張圖片看起來不是發票或收據</p><p class="text-xs text-slate-500">請重新拍攝，確保單據完整、清晰。</p>');
       return;
     }
@@ -810,32 +1007,28 @@
       if (v === null || v === undefined || v === '') { missing.push(label); return; }
       el.value = v; markAI(el); filled.push(label);
     };
-
     set($('#fDate'), r.date, '日期');
 
-    // 有稅額 → 應稅；否則視為免稅／收據，直接填總額
     const taxable = r.tax_amount !== null && r.tax_amount > 0;
     const cfg = CONFIG.taxTypes.find(t => taxable ? t.rate > 0 : t.rate === 0);
     if (cfg) { $('#fTaxType').value = cfg.value; markAI($('#fTaxType')); }
     updateTaxUI();
     if (taxable) {
-      set($('#fNet'), r.net_amount, '未稅金額');
-      set($('#fTax'), r.tax_amount, '稅額');
-      set($('#fTotal'), r.total_amount, '含稅總額');
+      set($('#fNet'), r.net_amount, '未稅金額'); set($('#fTax'), r.tax_amount, '稅額'); set($('#fTotal'), r.total_amount, '含稅總額');
     } else {
       set($('#fNet'), r.total_amount !== null ? r.total_amount : r.net_amount, '金額');
     }
-    calcTax('summary');   // 只更新下方「實際金額」，不覆蓋 AI 填入的稅額
+    calcTax('summary');
 
     set($('#fInvoice'), r.invoice_number, '發票號碼');
     set($('#fTaxId'), r.seller_tax_id, '統編');
     set($('#fMemo'), r.summary, '摘要品項');
 
-    // 若往來對象資料有統編，自動帶入
     if (r.seller_tax_id) {
       const c = S.contacts.find(x => String(pick(x, F.contactTaxId)) === r.seller_tax_id);
       if (c) { $('#fContact').value = String(pick(c, F.contactId)); markAI($('#fContact')); filled.push('往來對象'); }
     }
+    $('#fSaveImgWrap').classList.remove('hidden');
 
     let h = '<p class="font-medium text-emerald-700">✓ 已自動填入，請核對橘框欄位後再送出</p>' +
       '<p class="mt-0.5 text-xs text-slate-600">已填：' + esc(filled.join('、') || '無') + '</p>';
@@ -844,144 +1037,813 @@
     showOcrStatus(null, h);
   }
 
-  async function saveTx() {
-    const amount = finalAmount();
-    const account = $('#fAccount').value, category = $('#fCategory').value, project = $('#fProject').value;
-    if (!(amount > 0)) return toast('請輸入大於 0 的金額');
-    if (!$('#fDate').value) return toast('請選擇日期');
-    if (!category) return toast('請選擇會計科目');
-    if (!account) return toast('請選擇資金帳戶');
-    if (FS.kind === 'pass' && !project) return toast('代收代付必須選擇關聯案件');
-    const invoiceNo = $('#fInvoice').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-    const taxId = $('#fTaxId').value.replace(/\D/g, '');
-    if (taxId && taxId.length !== 8) return toast('統編必須是 8 位數字');
-
-    const ent = CONFIG.entities.find(e => e.key === FS.entity);
-    const rate = taxRate();
-    const d = {};
-    d[W.date] = $('#fDate').value;
-    d[W.entity] = ent.value;
-    d[W.type] = kindType();
-    if (FS.kind === 'pass') d[W.kind] = CONFIG.passWriteValue;
-    d[W.amount] = amount;
-    d[W.net] = num($('#fNet').value);
-    d[W.taxType] = $('#fTaxType').value;
-    d[W.taxAmount] = rate === 0 ? 0 : num($('#fTax').value);
-    d[W.account] = account;
-    d[W.category] = category;
-    if (project) d[W.project] = project;
-    if ($('#fContact').value) d[W.contact] = $('#fContact').value;
-    if (invoiceNo) d[W.invoiceNo] = invoiceNo;
-    if (taxId) d[W.taxId] = taxId;
-    if ($('#fMemo').value.trim()) d[W.memo] = $('#fMemo').value.trim();
-
-    const btn = $('#btnSave');
-    btn.disabled = true; btn.innerHTML = spinner('light') + ' 儲存中…';
-    try {
-      const res = await apiPost('addTransaction', d);
-      lsSet('lastAccount_' + FS.entity, account);
-      // 檢查重要欄位是否真的寫進試算表
-      const must = [W.type, W.amount, W.account, W.category, W.project].concat(FS.kind === 'pass' ? [W.kind] : [])
-        .concat(d[W.invoiceNo] ? [W.invoiceNo] : []).concat(d[W.taxId] ? [W.taxId] : []);
-      const lost = must.filter(k => d[k] !== undefined && !(k in (res.record || {})));
-      if (lost.length) toast('已儲存 ' + res.id + '，但試算表缺少欄位：' + lost.join('、'), 6000);
-      else toast('✓ 已儲存 ' + res.id);
-      $('#fNet').value = ''; $('#fTax').value = ''; $('#fTotal').value = ''; $('#fMemo').value = '';
-      clearOcr();
-      calcTax('net');
-      loadData(false);
-    } catch (e) {
-      if (e.code === 401) doLogout('密碼已失效或錯誤，請重新登入');
-      else toast('儲存失敗：' + e.message, 5000);
-    } finally { btn.disabled = false; btn.textContent = '儲存這筆記帳'; }
-  }
-
   /* ==========================================================
    * 案件與明細
    * ========================================================== */
+  const stat = (l, v, cls) => '<div class="bg-white p-3"><p class="text-xs text-slate-500">' + l + '</p><p class="mt-0.5 text-base font-bold ' + cls + '">' + money(v) + '</p></div>';
+
+  let PF = 'active';   // 案件篩選：active 進行中｜closed 已結案｜all 全部
   function renderProjects() {
     const q = low($('#projSearch').value);
     $('#partialNote').classList.toggle('hidden', !S.data || !S.partial);
+    $('#projHead').textContent = PF === 'closed' ? '已結案案件' : PF === 'all' ? '所有案件' : '進行中案件';
     const el = $('#projList');
     if (!S.data) { el.innerHTML = '<div class="py-8 text-center">' + spinner() + '</div>'; return; }
     const list = S.projects.map(projectInfo)
-      .filter(i => !i.closed && inFilter(i.entity))
+      .filter(i => PF === 'all' || (PF === 'closed' ? i.closed : !i.closed))
+      .filter(i => inFilter(i.entity))
       .filter(i => !q || low(i.name + ' ' + i.id + ' ' + i.customer).includes(q))
-      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-    if (!list.length) { el.innerHTML = '<div class="card text-center text-sm text-slate-500">沒有進行中的案件</div>'; return; }
+      .sort((a, b) => (b.start || '').localeCompare(a.start || ''));
+    if (!list.length) { el.innerHTML = '<div class="card text-center text-sm text-slate-500">' + (PF === 'closed' ? '沒有已結案的案件' : '沒有符合的案件') + '</div>'; return; }
 
     el.innerHTML = list.map(i => {
       const open = S.openProject === i.id;
+      const finalP = i.closed && !i.cancelled;
+      const base = i.contract > 0 ? i.contract : i.income;
+      const margin = base > 0 ? '（' + Math.round(i.profit / base * 100) + '%）' : '';
       let h = '<div class="card !p-0 overflow-hidden" data-card="' + esc(i.id) + '">' +
         '<button class="flex w-full items-center justify-between gap-3 p-4 text-left" data-toggle="' + esc(i.id) + '">' +
         '<div class="min-w-0"><p class="truncate font-semibold">' + (i.entity === 'shop' ? '🏮 ' : '') + esc(i.name) + '</p>' +
-        '<p class="truncate text-xs text-slate-500">' + esc(i.id) + (i.customer ? '・' + esc(i.customer) : '') + (i.date ? '・' + esc(i.date) : '') + '</p></div>' +
+        '<p class="truncate text-xs text-slate-500">' + esc(i.id) + (i.customer ? '・' + esc(i.customer) : '') + (i.start ? '・' + esc(i.start) : '') + '</p></div>' +
         '<div class="flex shrink-0 items-center gap-2">' +
-        (i.status ? '<span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">' + esc(i.status) + '</span>' : '') +
+        (i.status ? '<span class="badge ' + (i.closed ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600') + '">' + esc(i.status) + '</span>' : '') +
         '<span class="text-slate-400">' + (open ? '▴' : '▾') + '</span></div></button>';
+      if (!open && PF !== 'active' && finalP) {
+        h += '<p class="px-4 pb-3 text-xs text-slate-500">最終毛利 <b class="' + (i.profit < 0 ? 'text-rose-600' : 'text-slate-900') + '">' + money(i.profit) + '</b>' + margin + '</p>';
+      }
       if (open) {
         h += '<div class="grid grid-cols-2 gap-px border-t border-slate-100 bg-slate-100 text-sm">' +
-          stat('總收入', i.income, 'text-emerald-600') + stat('總成本', i.cost, 'text-rose-600') +
-          stat('代墊款（未回收）', i.advance, 'text-sky-600') + stat('預估毛利', i.profit, i.profit < 0 ? 'text-rose-600' : 'text-slate-900') +
+          stat('總收入（未稅）', i.income, 'text-emerald-600') + stat('總成本（未稅）', i.cost, 'text-rose-600') +
+          stat('代墊款（未回收）', i.advance, 'text-sky-600') + stat((finalP ? '最終毛利' : '預估毛利') + margin, i.profit, i.profit < 0 ? 'text-rose-600' : 'text-slate-900') +
           (i.contract > 0 ? stat('合約金額', i.contract, '') + stat('未收尾款', i.outstanding, i.outstanding > 0 ? 'text-amber-700' : 'text-slate-900') : '') +
           '</div>' +
-          '<p class="bg-white px-4 py-2 text-[11px] text-slate-400">預估毛利 = ' + (i.contract > 0 ? '合約金額' : '總收入') + ' − 總成本；代墊款不計入收入與成本</p>';
+          '<div class="space-y-1 px-4 py-3 text-xs text-slate-500">' +
+          (i.manager ? '<p>負責人：' + esc(i.manager) + '</p>' : '') + (i.end ? '<p>出殯／結案日：' + esc(i.end) + '</p>' : '') +
+          (i.note ? '<p>備註：' + esc(i.note) + '</p>' : '') +
+          '<p class="text-slate-400">毛利 = ' + (i.contract > 0 ? '合約金額' : '總收入') + ' − 總成本；代墊款不計入收入與成本</p></div>' +
+          '<div class="flex gap-2 px-4 pb-4">' + (i.closed ? '' : '<button class="btn-sm flex-1" data-addtx="' + esc(i.id) + '">＋ 記一筆</button>') +
+          '<button class="btn-ghost flex-1" data-edit="' + esc(i.id) + '">' + (i.closed ? '✏️ 編輯／重新開啟' : '✏️ 編輯／結案') + '</button></div>';
       }
       return h + '</div>';
     }).join('');
-    $$('#projList [data-toggle]').forEach(b => b.onclick = () => {
-      S.openProject = S.openProject === b.dataset.toggle ? null : b.dataset.toggle; renderProjects();
+    $$('#projList [data-toggle]').forEach(b => b.onclick = () => { S.openProject = S.openProject === b.dataset.toggle ? null : b.dataset.toggle; renderProjects(); });
+    $$('#projList [data-edit]').forEach(b => b.onclick = () => openProjectEdit(b.dataset.edit));
+    $$('#projList [data-addtx]').forEach(b => b.onclick = () => {
+      const p = S.projMap[b.dataset.addtx];
+      FS.entity = projectEntity(p); setSeg('#fEntity', FS.entity); setTab('add');
+      $('#fProject').value = b.dataset.addtx;
     });
   }
-  const stat = (l, v, cls) => '<div class="bg-white p-3"><p class="text-xs text-slate-500">' + l + '</p><p class="mt-0.5 text-base font-bold ' + cls + '">' + money(v) + '</p></div>';
+
+  /* ==========================================================
+   * 更多功能：表單與清單
+   * ========================================================== */
+  const fi = (id, label, inner) => '<div><label class="lbl" for="' + id + '">' + label + '</label>' + inner + '</div>';
+  const inp = (id, type, extra) => '<input id="' + id + '" type="' + type + '" class="inp" ' + (extra || '') + '>';
+  const selHtml = (id, opts, ph) => '<select id="' + id + '" class="inp">' + (ph !== undefined ? '<option value="">' + esc(ph) + '</option>' : '') +
+    opts.map(o => '<option value="' + esc(o.v) + '">' + esc(o.l) + '</option>').join('') + '</select>';
+
+  function openForm(title, html, label, fn) {
+    openSheet(title, '<div class="space-y-4">' + html + '</div><button id="frmSubmit" class="btn mt-5">' + esc(label) + '</button>');
+    $('#frmSubmit').onclick = async () => {
+      const b = $('#frmSubmit'); b.disabled = true; b.innerHTML = spinner('light') + ' 處理中…';
+      try { await fn(); }
+      catch (e) {
+        if (e.code === 401) return doLogout('密碼已失效或錯誤，請重新登入');
+        toast(e.message, 5000); b.disabled = false; b.textContent = label;
+      }
+    };
+  }
+  const accountOpts = filterEnt => {
+    let list = S.accounts.filter(isActive);
+    if (filterEnt) { const f = list.filter(a => inEntity(accountEntity(a), filterEnt)); if (f.length) list = f; }
+    return list.map(a => ({ v: pick(a, F.accountId), l: pick(a, F.accountName) || pick(a, F.accountId) }));
+  };
+  const staffContacts = () => { const s = S.contacts.filter(c => isActive(c) && isRole(c, /員工/)); return s.length ? s : S.contacts.filter(isActive); };
+
+  /* ---------- 新增案件 ---------- */
+  function openProjectForm() {
+    const clients = S.contacts.filter(c => isActive(c) && isRole(c, /家屬|客戶/));
+    const staff = S.contacts.filter(c => isActive(c) && isRole(c, /員工/)).map(c => String(pick(c, F.contactName)));
+    const html =
+      fi('fpName', '案件名稱（往生者）', inp('fpName', 'text', 'placeholder="例如：王老先生治喪案"')) +
+      fi('fpClient', '委託家屬／客戶', selHtml('fpClient', (clients.length ? clients : S.contacts.filter(isActive)).map(c => ({ v: pick(c, F.contactId), l: pick(c, F.contactName) })), '（尚未建立／稍後補）') +
+        '<button type="button" id="fpNewToggle" class="mt-2 text-sm font-medium text-slate-700 underline">找不到？新增家屬</button>') +
+      '<div id="fpNewBox" class="hidden space-y-3 rounded-xl bg-slate-50 p-3">' +
+        fi('fpNewName', '家屬姓名', inp('fpNewName', 'text', 'placeholder="例如：王大明"')) +
+        fi('fpNewPhone', '聯絡電話', inp('fpNewPhone', 'tel', 'inputmode="tel" placeholder="09xx-xxx-xxx"')) + '</div>' +
+      fi('fpContract', '合約總金額', inp('fpContract', 'number', 'inputmode="decimal" min="0" step="any" placeholder="0"')) +
+      '<div class="grid grid-cols-2 gap-3">' +
+        fi('fpStart', '接案／往生日期', inp('fpStart', 'date')) + fi('fpEnd', '出殯／結案日期', inp('fpEnd', 'date')) + '</div>' +
+      fi('fpManager', '案件負責人', inp('fpManager', 'text', 'list="mgrList" placeholder="選擇或輸入"') +
+        '<datalist id="mgrList">' + ['老闆'].concat(staff).map(n => '<option value="' + esc(n) + '"></option>').join('') + '</datalist>') +
+      fi('fpNote', '案件備註', '<textarea id="fpNote" rows="2" class="inp" placeholder="例如：道教儀式、火化"></textarea>') +
+      '<p class="text-xs text-slate-400">事業體固定為「生命禮儀」，狀態預設為「執行中」。</p>';
+    openForm('新增案件', html, '建立案件', async () => {
+      const P = W.proj;
+      if (!val('fpName')) throw new Error('請輸入案件名稱');
+      let clientId = $('#fpClient').value;
+      if (!$('#fpNewBox').classList.contains('hidden') && val('fpNewName')) {
+        const c = {}; c[W.con.name] = val('fpNewName'); c[W.con.role] = CONFIG.roleClient; c[W.con.note] = '由新增案件建立';
+        if (val('fpNewPhone')) c[W.con.phone] = val('fpNewPhone');
+        clientId = (await apiPost('addContact', c)).id;
+      }
+      const d = {};
+      d[P.name] = val('fpName'); d[P.entity] = entValue('life');
+      if (clientId) d[P.client] = clientId;
+      if (val('fpContract') !== '') d[P.contract] = num(val('fpContract'));
+      if (val('fpStart')) d[P.start] = val('fpStart');
+      if (val('fpEnd')) d[P.end] = val('fpEnd');
+      if (val('fpManager')) d[P.manager] = val('fpManager');
+      if (val('fpNote')) d[P.note] = val('fpNote');
+      const res = await apiPost('addProject', d);
+      closeSheet(); toast('✓ 已建立案件 ' + res.id, 3500);
+      S.openProject = res.id; S.entity = S.entity === 'shop' ? 'all' : S.entity; setSeg('#entitySeg', S.entity); PF = 'active'; setSeg('#pFilter', 'active');
+      await loadData(true); setTab('proj'); renderProjects();
+    });
+    $('#fpStart').value = todayStr();
+    $('#fpNewToggle').onclick = () => $('#fpNewBox').classList.toggle('hidden');
+  }
+
+  /* ---------- 編輯案件／結案 ---------- */
+  function openProjectEdit(id) {
+    const p = S.projMap[id]; if (!p) return;
+    const i = projectInfo(p);
+    const html =
+      '<p class="text-sm text-slate-500">' + esc(i.id) + '・' + esc(i.name) + '</p>' +
+      fi('fePStatus', '案件狀態', selHtml('fePStatus', CONFIG.projectStatuses.map(s => ({ v: s, l: s })))) +
+      fi('fePContract', '合約總金額', inp('fePContract', 'number', 'inputmode="decimal" min="0" step="any"')) +
+      fi('fePEnd', '出殯／結案日期', inp('fePEnd', 'date')) +
+      fi('fePManager', '案件負責人', inp('fePManager', 'text')) +
+      fi('fePNote', '案件備註', '<textarea id="fePNote" rows="2" class="inp"></textarea>');
+    openForm('編輯案件', html, '儲存變更', async () => {
+      const P = W.proj, d = {};
+      d[P.id] = id; d[P.status] = $('#fePStatus').value;
+      d[P.contract] = val('fePContract') === '' ? '' : num(val('fePContract'));
+      d[P.end] = val('fePEnd'); d[P.manager] = val('fePManager'); d[P.note] = $('#fePNote').value.trim();
+      if (d[P.status] === '已結案' && !d[P.end]) d[P.end] = todayStr();
+      await apiPost('updateProject', d);
+      closeSheet(); toast(d[P.status] === '已結案' ? '✓ 案件已結案，可在「案件 > 已結案」查看最終毛利' : '✓ 案件已更新', 3500); await loadData(true);
+    });
+    $('#fePStatus').value = i.status && CONFIG.projectStatuses.includes(i.status) ? i.status : '執行中';
+    $('#fePContract').value = i.contract || ''; $('#fePEnd').value = i.end; $('#fePManager').value = i.manager; $('#fePNote').value = i.note;
+  }
+
+  /* ---------- 內部轉帳 ---------- */
+  function openTransferForm() {
+    const opts = accountOpts();
+    const html =
+      fi('ftDate', '轉帳日期', inp('ftDate', 'date')) +
+      fi('ftFrom', '轉出帳戶', selHtml('ftFrom', opts, '請選擇')) +
+      fi('ftTo', '轉入帳戶', selHtml('ftTo', opts, '請選擇')) +
+      '<div class="grid grid-cols-2 gap-3">' +
+        fi('ftAmount', '轉帳金額', inp('ftAmount', 'number', 'inputmode="decimal" min="0" step="any" placeholder="0"')) +
+        fi('ftFee', '跨行手續費', inp('ftFee', 'number', 'inputmode="decimal" min="0" step="any" placeholder="0"')) + '</div>' +
+      fi('ftNote', '轉帳原因', inp('ftNote', 'text', 'placeholder="例如：補零用金"')) +
+      '<p class="text-xs text-slate-400">手續費會從「轉出帳戶」另外扣除。</p>';
+    openForm('內部轉帳', html, '確認轉帳', async () => {
+      const T = W.tr, amount = num(val('ftAmount'));
+      if (!$('#ftFrom').value || !$('#ftTo').value) throw new Error('請選擇轉出與轉入帳戶');
+      if ($('#ftFrom').value === $('#ftTo').value) throw new Error('轉出與轉入帳戶不可相同');
+      if (!(amount > 0)) throw new Error('請輸入轉帳金額');
+      const d = {}; d[T.date] = val('ftDate') || todayStr(); d[T.from] = $('#ftFrom').value; d[T.to] = $('#ftTo').value;
+      d[T.amount] = amount; d[T.fee] = num(val('ftFee')); if (val('ftNote')) d[T.note] = val('ftNote');
+      const res = await apiPost('addTransfer', d);
+      closeSheet(); toast('✓ 已轉帳 ' + res.id); await loadData(true);
+    });
+    $('#ftDate').value = todayStr();
+  }
+
+  /* ---------- 員工請款（一張請款單 ＋ 多個品項） ---------- */
+  let CI = [];   // 新增請款單時的品項
+  const blankItem = () => ({ cat: '', proj: '', amount: '', note: '' });
+  const optHtml = (list, sel) => list.map(o => '<option value="' + esc(o.v) + '"' + (String(o.v) === String(sel) ? ' selected' : '') + '>' + esc(o.l) + '</option>').join('');
+  const claimEnt = () => { const el = $('#fcEnt'); return el && el.value ? el.value : 'life'; };
+  const findClaim = id => S.claims.find(x => String(pick(x, F.clId)) === id);
+  const claimItems = id => S.allTx.filter(t => String(pick(t, F.txClaim)) === id);
+
+  function updateClaimTotal() {
+    const el = $('#fcTotal');
+    if (el) el.textContent = '合計：' + money(CI.reduce((s, i) => s + num(i.amount), 0)) + '（' + CI.length + ' 項）';
+  }
+  function renderClaimItems() {
+    const ent = claimEnt();
+    const cats = S.categories.filter(c => isActive(c) && inEntity(categoryEntity(c), ent) && catKind(c) !== 'income').map(c => ({ v: pick(c, F.catId), l: pick(c, F.catName) }));
+    const projs = ent === 'shop' ? [{ v: CONFIG.shopProjectId, l: CONFIG.shopProjectId + ' 金香鋪營運' }]
+      : S.projects.map(projectInfo).filter(i => i.entity === 'life' && !i.closed).map(i => ({ v: i.id, l: i.name + '・' + i.id }));
+    $('#fcItems').innerHTML = CI.map((it, i) =>
+      '<div class="space-y-2 rounded-xl bg-slate-50 p-3"><div class="flex items-center justify-between"><span class="text-sm font-semibold">品項 ' + (i + 1) + '</span>' +
+      (CI.length > 1 ? '<button type="button" data-rm="' + i + '" class="text-sm text-rose-600">移除</button>' : '') + '</div>' +
+      '<select class="inp" data-i="' + i + '" data-k="cat"><option value="">會計科目</option>' + optHtml(cats, it.cat) + '</select>' +
+      '<select class="inp" data-i="' + i + '" data-k="proj"><option value="">（無案件）</option>' + optHtml(projs, it.proj) + '</select>' +
+      '<div class="grid grid-cols-2 gap-2"><input class="inp" type="number" inputmode="decimal" min="0" step="any" placeholder="金額" data-i="' + i + '" data-k="amount" value="' + esc(it.amount) + '">' +
+      '<input class="inp" type="text" placeholder="說明（紅包／規費…）" data-i="' + i + '" data-k="note" value="' + esc(it.note) + '"></div></div>').join('');
+    updateClaimTotal();
+  }
+
+  function openClaimForm() {
+    CI = [blankItem()];
+    const html =
+      fi('fcDate', '申請日期', inp('fcDate', 'date')) +
+      fi('fcEmp', '申請員工', selHtml('fcEmp', staffContacts().map(c => ({ v: pick(c, F.contactId), l: pick(c, F.contactName) })), '請選擇')) +
+      fi('fcEnt', '歸屬事業體', selHtml('fcEnt', CONFIG.entities.map(e => ({ v: e.key, l: e.label })))) +
+      '<div><span class="lbl">請款品項（每項可選不同科目與案件）</span><div id="fcItems" class="space-y-3"></div>' +
+      '<button type="button" id="fcAdd" class="btn-ghost mt-2 w-full">＋ 新增品項</button></div>' +
+      '<p id="fcTotal" class="rounded-xl bg-slate-50 px-3 py-2 text-center text-sm text-slate-600">合計：NT$ 0</p>' +
+      '<p class="text-xs text-slate-400">每個品項會各記成一筆「未付款」支出明細並關聯這張請款單；核准後撥款時才指定帳戶、餘額才會減少。</p>';
+    openForm('新增員工請款', html, '送出請款單', async () => {
+      const C = W.claim;
+      if (!$('#fcEmp').value) throw new Error('請選擇申請員工');
+      const items = CI.filter(i => i.cat || String(i.amount) !== '' || i.note);
+      if (!items.length) throw new Error('請至少填寫一個品項');
+      items.forEach((it, n) => {
+        if (!it.cat) throw new Error('第 ' + (n + 1) + ' 項請選擇會計科目');
+        if (!(num(it.amount) > 0)) throw new Error('第 ' + (n + 1) + ' 項請輸入金額');
+      });
+      const d = { items: items.map(i => ({ category_id: i.cat, project_id: i.proj, amount: num(i.amount), note: i.note })) };
+      d[C.date] = val('fcDate') || todayStr(); d[C.emp] = $('#fcEmp').value; d[C.entity] = entValue($('#fcEnt').value);
+      const res = await apiPost('addExpenseClaim', d);
+      closeSheet(); toast('✓ 已送出請款單 ' + res.id + '（' + items.length + ' 項）', 3500); await loadData(true);
+    });
+    $('#fcDate').value = todayStr(); $('#fcEnt').value = S.entity === 'shop' ? 'shop' : 'life';
+    const box = $('#fcItems');
+    const onEdit = e => { const el = e.target; if (!el || !el.dataset || el.dataset.i === undefined) return; CI[Number(el.dataset.i)][el.dataset.k] = el.value; if (el.dataset.k === 'amount') updateClaimTotal(); };
+    box.oninput = onEdit; box.onchange = onEdit;
+    box.onclick = e => { const b = e.target.closest && e.target.closest('[data-rm]'); if (!b) return; CI.splice(Number(b.dataset.rm), 1); if (!CI.length) CI.push(blankItem()); renderClaimItems(); };
+    $('#fcAdd').onclick = () => { CI.push(blankItem()); renderClaimItems(); };
+    $('#fcEnt').onchange = () => { CI.forEach(i => { i.cat = ''; i.proj = ''; }); renderClaimItems(); };
+    renderClaimItems();
+  }
+
+  function openClaimDetail(id) {
+    const c = findClaim(id); if (!c) return;
+    const st = String(pick(c, F.clStatus)) || CS.pending, items = claimItems(id);
+    const emp = contactName(pick(c, F.clEmp)) || pick(c, F.clEmp), e = normEntity(pick(c, F.clEntity));
+    let h = '<div class="rounded-xl bg-slate-50 p-3 text-sm"><div class="flex items-start justify-between gap-2"><div><p class="font-semibold">' + esc(emp) + '</p>' +
+      '<p class="text-xs text-slate-500">' + esc(id) + '・' + esc(String(pick(c, F.clDate)).slice(0, 10)) + (e && e !== 'both' ? '・' + esc(entLabel(e)) : '') + '</p></div>' +
+      '<div class="text-right"><p class="font-bold">' + money(num(pick(c, F.clAmount))) + '</p>' + claimBadge(st) + '</div></div></div>';
+    h += '<p class="mb-2 mt-4 text-sm font-semibold text-slate-500">請款品項（' + items.length + '）</p>';
+    if (!items.length) h += '<p class="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">這是舊版請款單，沒有逐項明細。</p>';
+    else {
+      h += '<div class="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">';
+      items.forEach(t => {
+        const cat = catOfTx(t), pid = String(pick(t, F.txProject)), pr = S.projMap[pid];
+        h += '<div class="flex items-center justify-between gap-3 px-3 py-2.5 text-sm"><div class="min-w-0"><p class="truncate font-medium">' + esc(cat ? pick(cat, F.catName) : '未分類') + '</p>' +
+          '<p class="truncate text-xs text-slate-500">' + esc([pr ? pick(pr, F.projectName) : pid, pick(t, F.txMemo)].filter(Boolean).join('・') || '—') + '</p></div>' +
+          '<p class="shrink-0 font-semibold">' + money(num(pick(t, F.txAmount))) + '</p></div>';
+      });
+      h += '</div>';
+    }
+    const b = (k, label, cls) => '<button class="' + (cls || 'btn-ghost') + ' flex-1" data-cl="' + k + '" data-id="' + esc(id) + '">' + label + '</button>';
+    let acts = '';
+    if (st === CS.pending) acts = b('approve', '核准', 'btn-sm') + b('reject', '駁回');
+    else if (st === CS.approved) acts = b('pay', '撥款', 'btn-sm') + b('reopen', '改回待審核');
+    else if (st === CS.rejected) acts = b('reopen', '重新審核');
+    else acts = '<p class="text-xs text-slate-500">已於 ' + esc(String(pick(c, F.clPaidDate)).slice(0, 10)) + ' 撥款，不能再變更。</p>';
+    h += '<div class="mt-4 flex gap-2">' + acts + '</div>';
+    if (st !== CS.paid) h += '<button class="btn-ghost mt-2 w-full !text-rose-700" data-cl="delete" data-id="' + esc(id) + '">🗑 刪除這張請款單</button>';
+    openSheet('請款單明細', h);
+    $$('#sheetBody [data-cl]').forEach(btn => btn.onclick = () => claimButton(btn));
+  }
+
+  function claimButton(btn) {
+    const k = btn.dataset.cl, id = btn.dataset.id;
+    if (k === 'detail') return openClaimDetail(id);
+    if (k === 'pay') return openPayClaim(id);
+    if (k === 'delete') return deleteClaim(id, btn);
+    return claimAction(id, k === 'approve' ? CS.approved : k === 'reject' ? CS.rejected : CS.pending, btn);
+  }
+
+  function openPayClaim(id) {
+    const c = findClaim(id); if (!c) return;
+    const ent = normEntity(pick(c, F.clEntity)) || 'life', items = claimItems(id), legacy = !items.length;
+    let extra = '';
+    if (legacy) {
+      const cats = S.categories.filter(x => isActive(x) && inEntity(categoryEntity(x), ent)).filter(x => catKind(x) !== 'income');
+      const projs = S.projects.map(projectInfo).filter(i => !i.closed && i.entity === (ent === 'shop' ? 'shop' : 'life')).map(i => ({ v: i.id, l: i.name + '・' + i.id }));
+      extra = fi('fpCat', '會計科目（舊版請款單需補選）', selHtml('fpCat', cats.map(x => ({ v: pick(x, F.catId), l: pick(x, F.catName) })), '請選擇')) +
+        fi('fpProj', '關聯案件（選填）', selHtml('fpProj', projs, '（無）'));
+    }
+    const html =
+      '<div class="rounded-xl bg-slate-50 p-3 text-sm"><p class="font-semibold">' + esc(contactName(pick(c, F.clEmp)) || pick(c, F.clEmp)) + ' 的請款單</p>' +
+      '<p class="text-slate-500">' + esc(id) + '・' + (legacy ? '舊版' : items.length + ' 個品項') + '・' + money(num(pick(c, F.clAmount))) + '</p></div>' +
+      fi('fpDate', '撥款日期', inp('fpDate', 'date')) +
+      fi('fpAcc', '撥款帳戶', selHtml('fpAcc', accountOpts(ent), '請選擇')) + extra +
+      '<p class="text-xs text-slate-400">確認撥款後，這張請款單的所有品項會改為「已付款」並從所選帳戶扣款。</p>';
+    openForm('請款單撥款', html, '確認撥款', async () => {
+      if (!$('#fpAcc').value) throw new Error('請選擇撥款帳戶');
+      const d = { claim_id: id, account_id: $('#fpAcc').value, paid_date: val('fpDate') || todayStr() };
+      if (legacy) { if (!$('#fpCat').value) throw new Error('請選擇會計科目'); d.category_id = $('#fpCat').value; if ($('#fpProj').value) d.project_id = $('#fpProj').value; }
+      const res = await apiPost('payClaim', d);
+      closeSheet(); toast('✓ 已撥款（' + res.tx_ids.length + ' 筆明細已付款）', 3500); await loadData(true);
+    });
+    $('#fpDate').value = todayStr();
+  }
+
+  async function claimAction(id, status, btn) {
+    btn.disabled = true; btn.innerHTML = spinner();
+    try { await apiPost('updateClaim', { claim_id: id, status: status }); closeSheet(); toast('✓ 已更新為「' + status + '」'); await loadData(true); }
+    catch (e) { if (e.code === 401) return doLogout('密碼已失效或錯誤，請重新登入'); toast(e.message, 5000); btn.disabled = false; }
+  }
+  async function deleteClaim(id, btn) {
+    const n = claimItems(id).length;
+    if (!confirm('確定刪除請款單 ' + id + (n ? '與它的 ' + n + ' 個品項明細' : '') + '？\n（刪除前的內容會保留在 Audit_Log 分頁）')) return;
+    btn.disabled = true; btn.innerHTML = spinner();
+    try { await apiPost('deleteClaim', { claim_id: id }); closeSheet(); toast('✓ 已刪除請款單'); await loadData(true); }
+    catch (e) { if (e.code === 401) return doLogout('密碼已失效或錯誤，請重新登入'); toast(e.message, 5000); btn.disabled = false; }
+  }
+
+  /* ---------- 新增往來對象 ---------- */
+  function openContactForm() {
+    const html =
+      fi('fkName', '姓名／公司名稱', inp('fkName', 'text')) +
+      fi('fkRole', '身分角色', selHtml('fkRole', [CONFIG.roleClient, CONFIG.roleVendor, CONFIG.roleStaff].map(r => ({ v: r, l: r })))) +
+      '<div class="grid grid-cols-2 gap-3">' +
+        fi('fkTax', '統一編號', inp('fkTax', 'text', 'inputmode="numeric" maxlength="8"')) +
+        fi('fkPhone', '聯絡電話', inp('fkPhone', 'tel', 'inputmode="tel"')) + '</div>' +
+      fi('fkBank', '匯款帳號資訊', inp('fkBank', 'text', 'placeholder="例如：006合庫 1234567890"')) +
+      fi('fkNote', '備註', inp('fkNote', 'text'));
+    openForm('新增往來對象', html, '新增', async () => {
+      const K = W.con;
+      if (!val('fkName')) throw new Error('請輸入姓名或公司名稱');
+      if (val('fkTax') && !/^\d{8}$/.test(val('fkTax'))) throw new Error('統編必須是 8 位數字');
+      const d = {}; d[K.name] = val('fkName'); d[K.role] = $('#fkRole').value;
+      if (val('fkTax')) d[K.taxId] = val('fkTax'); if (val('fkPhone')) d[K.phone] = val('fkPhone');
+      if (val('fkBank')) d[K.bank] = val('fkBank'); if (val('fkNote')) d[K.note] = val('fkNote');
+      const res = await apiPost('addContact', d);
+      closeSheet(); toast('✓ 已新增 ' + res.id); await loadData(true);
+    });
+  }
+
+  /* ---------- 更多頁 ---------- */
+  function claimBadge(st) {
+    const cls = st === CS.paid ? 'bg-emerald-100 text-emerald-700' : st === CS.approved ? 'bg-sky-100 text-sky-700' : st === CS.rejected ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800';
+    return '<span class="badge ' + cls + '">' + esc(st || CS.pending) + '</span>';
+  }
+
+  function renderMore() {
+    const el = $('#moreBody');
+    if (!S.data) { el.innerHTML = '<div class="py-10 text-center">' + spinner() + '</div>'; return; }
+    const act = (k, icon, label, sub) => '<button data-act="' + k + '" class="card text-left active:scale-[.98]"><p class="text-2xl">' + icon + '</p>' +
+      '<p class="mt-1 font-semibold">' + label + '</p><p class="text-xs text-slate-500">' + sub + '</p></button>';
+    let h = '<div class="grid grid-cols-2 gap-3">' +
+      act('report', '📊', '損益報表', '月報／年報、各事業體') + act('closed', '✅', '已結案案件', '查看最終毛利') +
+      act('contacts', '👥', '往來對象', '家屬、廠商、員工') + act('invoices', '🧾', '憑證清單', '發票與收據照片') +
+      act('proj', '➕', '新增案件', '建立新的禮儀案件') + act('transfer', '🔁', '內部轉帳', '帳戶之間調撥資金') +
+      act('claim', '📝', '員工請款', '逐項請款、核准、撥款') + act('contact', '👤', '新增往來對象', '家屬、廠商、員工') + '</div>';
+
+    const claims = S.claims.filter(c => inFilter(normEntity(pick(c, F.clEntity))));
+    h += '<h2 class="mb-2 mt-5 text-sm font-semibold text-slate-500">員工請款單</h2>';
+    if (!claims.length) h += '<div class="card text-center text-sm text-slate-500">還沒有請款單</div>';
+    else {
+      h += '<div class="space-y-3">';
+      claims.forEach(c => {
+        const id = String(pick(c, F.clId)), st = String(pick(c, F.clStatus)) || CS.pending, n = claimItems(id).length;
+        const emp = contactName(pick(c, F.clEmp)) || pick(c, F.clEmp), e = normEntity(pick(c, F.clEntity));
+        const b = (k, label, cls) => '<button class="' + (cls || 'btn-ghost') + '" data-cl="' + k + '" data-id="' + esc(id) + '">' + label + '</button>';
+        let btns = b('detail', '明細');
+        if (st === CS.pending) btns += b('approve', '核准', 'btn-sm') + b('reject', '駁回');
+        else if (st === CS.approved) btns += b('pay', '撥款', 'btn-sm');
+        else if (st === CS.paid) btns += '<span class="text-xs text-slate-500">' + esc(String(pick(c, F.clPaidDate)).slice(0, 10)) + ' 撥款</span>';
+        h += '<div class="card"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="truncate font-semibold">' + esc(emp) + '</p>' +
+          '<p class="truncate text-xs text-slate-500">' + esc(id) + '・' + esc(String(pick(c, F.clDate)).slice(0, 10)) + (e && e !== 'both' ? '・' + esc(entLabel(e)) : '') + '・' + (n ? n + ' 項' : '舊版') + '</p></div>' +
+          '<div class="text-right"><p class="font-bold">' + money(num(pick(c, F.clAmount))) + '</p>' + claimBadge(st) + '</div></div>' +
+          '<div class="mt-3 flex items-center gap-2">' + btns + '</div></div>';
+      });
+      h += '</div>';
+    }
+
+    h += '<h2 class="mb-2 mt-5 text-sm font-semibold text-slate-500">最近轉帳</h2>';
+    if (!S.transfers.length) h += '<div class="card text-center text-sm text-slate-500">還沒有轉帳紀錄</div>';
+    else {
+      h += '<div class="card !p-0 divide-y divide-slate-100">';
+      S.transfers.slice(0, 10).forEach(t => {
+        const a = S.accMap[String(pick(t, F.trFrom))], b = S.accMap[String(pick(t, F.trTo))], fee = num(pick(t, F.trFee));
+        h += '<div class="flex items-center justify-between gap-3 px-4 py-3"><div class="min-w-0"><p class="truncate text-sm font-medium">' +
+          esc(a ? pick(a, F.accountName) : pick(t, F.trFrom)) + ' → ' + esc(b ? pick(b, F.accountName) : pick(t, F.trTo)) + '</p>' +
+          '<p class="truncate text-xs text-slate-500">' + esc(String(pick(t, F.trDate)).slice(0, 10)) + (pick(t, F.trNote) ? '・' + esc(pick(t, F.trNote)) : '') + (fee ? '・手續費 ' + fmt(fee) : '') + '</p></div>' +
+          '<p class="shrink-0 font-semibold">' + money(num(pick(t, F.trAmount))) + '</p></div>';
+      });
+      h += '</div>';
+    }
+    el.innerHTML = h;
+
+    const acts = {
+      report: () => { RP.mode = 'month'; RP.ym = ym0(); setTab('report'); },
+      contacts: () => setTab('contacts'), invoices: () => setTab('invoices'),
+      closed: () => { PF = 'closed'; setSeg('#pFilter', 'closed'); setTab('proj'); renderProjects(); },
+      proj: openProjectForm, transfer: openTransferForm, claim: openClaimForm, contact: openContactForm
+    };
+    $$('#moreBody [data-act]').forEach(b => b.onclick = acts[b.dataset.act]);
+    $$('#moreBody [data-cl]').forEach(b => b.onclick = () => claimButton(b));
+  }
+
+  /* ==========================================================
+   * 共用：月份工具
+   * ========================================================== */
+  const ym0 = () => todayStr().slice(0, 7);
+  const shiftYm = (ym, d) => { const p = ym.split('-').map(Number); const dt = new Date(p[0], p[1] - 1 + d, 1); return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0'); };
+  const txDate = t => String(pick(t, F.txDate)).slice(0, 10);
+  const netOf = t => { const r = pick(t, F.txNet); return r === '' ? num(pick(t, F.txAmount)) : num(r); };
+  const catOfTx = t => S.catMap[String(pick(t, F.txCategory))];
+  const colLabel = c => c === 'other' ? '未歸屬' : entLabel(c);
+  const amtCls = n => n < 0 ? 'text-rose-600' : '';
+  const kv = (k, v) => (v === '' || v == null) ? '' : '<div class="flex justify-between gap-3 py-2"><span class="shrink-0 text-slate-500">' + k + '</span><span class="min-w-0 break-words text-right font-medium">' + v + '</span></div>';
+
+  /* ==========================================================
+   * 損益報表（月報／年報；權責或現金基礎；未稅金額）
+   * ========================================================== */
+  const RP = { mode: 'month', ym: ym0(), year: ym0().slice(0, 4), basis: 'accrual' };
+
+  function pnlCompute(mode, key, basis) {
+    const rows = {}, groups = {}, pass = { out: {}, in: {} };
+    let otherSeen = false;
+    const add = (o, c, v) => { o[c] = (o[c] || 0) + v; };
+    S.allTx.forEach(t => {
+      const d = txDate(t);
+      if ((mode === 'month' ? d.slice(0, 7) : d.slice(0, 4)) !== key) return;
+      if (basis === 'cash' && isUnsettled(t)) return;
+      let col = txEntity(t); if (col === 'both') col = null;
+      if (col === null) col = S.entity === 'all' ? 'other' : S.entity;
+      if (S.entity !== 'all' && col !== S.entity) return;
+      if (col === 'other') otherSeen = true;
+      const ty = txType(t), cat = catOfTx(t);
+      if (catKind(cat) === 'pass') { add(ty === 'expense' ? pass.out : pass.in, col, num(pick(t, F.txAmount))); return; }
+      let sec, name;
+      if (ty === 'income') { sec = 'income'; name = cat ? String(pick(cat, F.catName)) : '未分類收入'; }
+      else if (ty === 'expense') { sec = cat ? (String(pick(cat, F.catType)) || '營業費用') : '未分類支出'; name = cat ? String(pick(cat, F.catName)) : '未分類支出'; groups[sec] = 1; }
+      else return;
+      const k = sec + '|' + name;
+      const row = rows[k] || (rows[k] = { sec: sec, name: name, vals: {} });
+      add(row.vals, col, netOf(t));
+    });
+    const cols = S.entity === 'all' ? ['life', 'shop'].concat(otherSeen ? ['other'] : []) : [S.entity];
+    const withTotal = vals => { const o = {}; cols.forEach(c => { o[c] = vals[c] || 0; }); o.total = cols.reduce((s, c) => s + o[c], 0); return o; };
+    const sumRows = list => { const v = {}; list.forEach(r => cols.forEach(c => { v[c] = (v[c] || 0) + (r.vals[c] || 0); })); return withTotal(v); };
+    const byTotal = (a, b) => withTotal(b.vals).total - withTotal(a.vals).total;
+    const incomeRows = Object.values(rows).filter(r => r.sec === 'income').sort(byTotal);
+    const groupList = Object.keys(groups).sort((a, b) => (/成本/.test(b) ? 1 : 0) - (/成本/.test(a) ? 1 : 0)).map(g => {
+      const list = Object.values(rows).filter(r => r.sec === g).sort(byTotal);
+      return { name: g, rows: list, sum: sumRows(list), cogs: /成本/.test(g) };
+    });
+    const income = sumRows(incomeRows);
+    const cogs = sumRows([].concat(...groupList.filter(g => g.cogs).map(g => g.rows)));
+    const opex = sumRows([].concat(...groupList.filter(g => !g.cogs).map(g => g.rows)));
+    const diff = (a, b) => { const o = {}; cols.concat('total').forEach(c => { o[c] = a[c] - b[c]; }); return o; };
+    const gross = diff(income, cogs), net = diff(gross, opex);
+    return { cols: cols, incomeRows: incomeRows, groups: groupList, tot: { income: income, cogs: cogs, opex: opex, gross: gross, net: net }, pass: { out: withTotal(pass.out), in: withTotal(pass.in) } };
+  }
+
+  function pnlTableHtml(p) {
+    const multi = p.cols.length > 1;
+    const cell = (v, bold) => '<td class="py-1.5 pl-2 text-right ' + (bold ? 'font-semibold ' : '') + amtCls(v) + '">' + (v === 0 ? '–' : fmt(v)) + '</td>';
+    const row = (label, vals, o) => {
+      o = o || {};
+      const tv = vals.total !== undefined ? vals.total : p.cols.reduce((s, c) => s + (vals[c] || 0), 0);
+      return '<tr class="' + (o.cls || '') + '"><td class="py-1.5 ' + (o.indent ? 'pl-3 text-slate-600' : o.bold ? 'font-semibold' : '') + '">' + esc(label) + '</td>' +
+        p.cols.map(c => cell(vals[c] || 0, o.bold)).join('') + (multi ? cell(tv, o.bold) : '') + '</tr>';
+    };
+    const sep = 'border-t border-slate-100', key = 'border-t-2 border-slate-300 bg-slate-50';
+    let h = '<div class="card overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-xs text-slate-500"><th class="pb-2 text-left font-medium">項目（未稅）</th>' +
+      p.cols.map(c => '<th class="pb-2 pl-2 text-right font-medium">' + esc(colLabel(c)) + '</th>').join('') + (multi ? '<th class="pb-2 pl-2 text-right font-medium">合計</th>' : '') + '</tr></thead><tbody>';
+    h += row('營業收入', p.tot.income, { bold: true, cls: sep });
+    p.incomeRows.forEach(r => { h += row(r.name, r.vals, { indent: true }); });
+    p.groups.filter(g => g.cogs).forEach(g => { h += row(g.name, g.sum, { bold: true, cls: sep }); g.rows.forEach(r => { h += row(r.name, r.vals, { indent: true }); }); });
+    h += row('毛利', p.tot.gross, { bold: true, cls: key });
+    p.groups.filter(g => !g.cogs).forEach(g => { h += row(g.name, g.sum, { bold: true, cls: sep }); g.rows.forEach(r => { h += row(r.name, r.vals, { indent: true }); }); });
+    h += row('營業淨利', p.tot.net, { bold: true, cls: key });
+    return h + '</tbody></table></div>';
+  }
+
+  function renderReport() {
+    const el = $('#reportBody'); if (!el) return;
+    setSeg('#rMode', RP.mode); setSeg('#rBasis', RP.basis);
+    $('#rYm').classList.toggle('hidden', RP.mode !== 'month'); $('#rYear').classList.toggle('hidden', RP.mode !== 'year');
+    $('#rYm').value = RP.ym; $('#rYear').value = RP.year;
+    if (!S.data) { el.innerHTML = '<div class="py-10 text-center">' + spinner() + '</div>'; return; }
+    const key = RP.mode === 'month' ? RP.ym : RP.year;
+    const prevKey = RP.mode === 'month' ? shiftYm(RP.ym, -1) : String(Number(RP.year) - 1);
+    const p = pnlCompute(RP.mode, key, RP.basis), q = pnlCompute(RP.mode, prevKey, RP.basis);
+    const spend = p.tot.cogs.total + p.tot.opex.total, spendPrev = q.tot.cogs.total + q.tot.opex.total;
+    const delta = (cur, prev) => prev === 0 ? '' : (cur >= prev ? '▲' : '▼') + Math.abs(Math.round((cur - prev) / Math.abs(prev) * 100)) + '%';
+    const vs = RP.mode === 'month' ? '較上月' : '較去年';
+    const card = (label, v, prev, cls) => '<div class="card !p-3 text-center"><p class="text-xs text-slate-500">' + label + '</p><p class="mt-1 text-base font-bold ' + cls + '">' + money(v) + '</p>' +
+      '<p class="mt-0.5 text-[11px] text-slate-400">' + (delta(v, prev) ? vs + ' ' + delta(v, prev) : '&nbsp;') + '</p></div>';
+    let h = '<p class="text-center text-xs text-slate-500">檢視：' + (S.entity === 'all' ? '全部事業體' : esc(entLabel(S.entity))) + '（用最上方切換）・' + (RP.basis === 'cash' ? '現金基礎（僅已收付）' : '權責基礎（含未收付）') + '</p>' +
+      '<div class="grid grid-cols-3 gap-2">' + card('收入', p.tot.income.total, q.tot.income.total, 'text-emerald-600') + card('成本＋費用', spend, spendPrev, 'text-rose-600') +
+      card('營業淨利', p.tot.net.total, q.tot.net.total, amtCls(p.tot.net.total)) + '</div>';
+    if (!p.incomeRows.length && !p.groups.length) h += '<div class="card text-center text-sm text-slate-500">這個期間沒有收支資料</div>';
+    else h += pnlTableHtml(p);
+    const po = p.pass.out.total, pi = p.pass.in.total;
+    if (po || pi) h += '<div class="card text-sm"><p class="font-semibold">代收代付（不計入損益）</p>' +
+      '<p class="mt-1 text-slate-600">代付 ' + money(po) + '　代收 ' + money(pi) + '　尚未回收 <b class="text-sky-700">' + money(po - pi) + '</b></p></div>';
+    h += '<p class="text-center text-[11px] text-slate-400">以未稅金額計算；內部轉帳不計入。成本＝科目類別含「成本」者，其餘支出視為費用。</p>';
+    el.innerHTML = h;
+  }
+
+  function pnlCard() {
+    if (!S.data) return '';
+    const p = pnlCompute('month', ym0(), 'accrual'), spend = p.tot.cogs.total + p.tot.opex.total;
+    const cell = (l, v, cls) => '<div><p class="text-xs text-slate-500">' + l + '</p><p class="font-bold ' + cls + '">' + money(v) + '</p></div>';
+    return '<button id="btnPnl" class="mt-2 w-full rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-200 active:scale-[.99]">' +
+      '<div class="flex items-center justify-between"><p class="text-sm font-medium text-slate-600">📊 本月損益（' + Number(ym0().slice(5)) + ' 月）</p><span class="text-slate-400">›</span></div>' +
+      '<div class="mt-2 grid grid-cols-3 gap-2 text-center text-sm">' + cell('收入', p.tot.income.total, 'text-emerald-600') + cell('成本＋費用', spend, 'text-rose-600') + cell('淨利', p.tot.net.total, amtCls(p.tot.net.total)) + '</div></button>';
+  }
+
+  /* ==========================================================
+   * 收支明細（月份篩選、搜尋、點開可編輯／刪除／補憑證）
+   * ========================================================== */
+  const LG = { ym: ym0(), q: '', unsettled: false, limit: 50 };
+  const txSearchText = t => { const pid = String(pick(t, F.txProject)), pr = S.projMap[pid];
+    return [pick(catOfTx(t), F.catName), pid, pr ? pick(pr, F.projectName) : '', contactName(pick(t, F.txContact)), pick(t, F.txMemo), pick(t, F.txId), pick(t, F.txInvoice), pick(t, F.txClaim), pick(t, F.txStatus)].join(' '); };
 
   function renderLogs(loading) {
     const el = $('#logList');
     if (loading || !S.data) { el.innerHTML = '<div class="flex items-center justify-center gap-2 py-10 text-sm text-slate-500">' + spinner() + '載入明細中…</div>'; return; }
-    const rows = S.txs.filter(t => inFilter(txEntity(t)));
-    if (!rows.length) { el.innerHTML = '<p class="py-10 text-center text-sm text-slate-500">沒有明細紀錄</p>'; return; }
-    el.innerHTML = rows.map(t => {
-      const ty = txType(t), inc = ty === 'income', pass = isPass(t);
-      const cat = S.catMap[String(pick(t, F.txCategory))];
-      const pid = String(pick(t, F.txProject));
-      const pr = S.projMap[pid];
-      const acc = S.accMap[String(pick(t, F.txAccount))];
-      const sub = [String(pick(t, F.txDate)).slice(5, 10), pr ? (pick(pr, F.projectName) || pid) : pid,
-        acc ? pick(acc, F.accountName) : '', pick(t, F.txMemo)].filter(Boolean).join('・');
-      return '<div class="flex items-center gap-3 px-4 py-3">' +
-        '<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg ' + (inc ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700') + '">' + (inc ? '↓' : '↑') + '</div>' +
+    $('#lYm').value = LG.ym; setSeg('#lFilter', LG.unsettled ? 'unsettled' : 'all');
+    let rows = S.allTx.filter(t => inFilter(txEntity(t)));
+    if (LG.ym) rows = rows.filter(t => txDate(t).slice(0, 7) === LG.ym);
+    if (LG.unsettled) rows = rows.filter(isUnsettled);
+    const q = low(LG.q); if (q) rows = rows.filter(t => low(txSearchText(t)).includes(q));
+    rows.sort((a, b) => txDate(b).localeCompare(txDate(a)) || String(pick(b, F.txId)).localeCompare(String(pick(a, F.txId))));
+
+    let inc = 0, exp = 0;
+    rows.forEach(t => { if (isPassTx(t)) return; const a = num(pick(t, F.txAmount)); if (txType(t) === 'income') inc += a; else if (txType(t) === 'expense') exp += a; });
+    const box = (l, v, cls) => '<div class="card !p-3 text-center"><p class="text-xs text-slate-500">' + l + '</p><p class="mt-0.5 text-sm font-bold ' + cls + '">' + money(v) + '</p></div>';
+    $('#lSummary').innerHTML = box('收入', inc, 'text-emerald-600') + box('支出', exp, 'text-rose-600') + box('差額', inc - exp, amtCls(inc - exp)) +
+      '<p class="col-span-3 text-center text-[11px] text-slate-400">共 ' + rows.length + ' 筆（含稅金額，不含代收代付）</p>';
+
+    if (!rows.length) { el.innerHTML = '<p class="py-10 text-center text-sm text-slate-500">這個條件下沒有明細</p>'; $('#lMore').classList.add('hidden'); return; }
+    el.innerHTML = rows.slice(0, LG.limit).map(t => {
+      const inc2 = txType(t) === 'income', pass = isPassTx(t), unsettled = isUnsettled(t);
+      const cat = catOfTx(t), pid = String(pick(t, F.txProject)), pr = S.projMap[pid], acc = S.accMap[String(pick(t, F.txAccount))];
+      const sub = [txDate(t).slice(5), pr ? (pick(pr, F.projectName) || pid) : pid, acc ? pick(acc, F.accountName) : '', pick(t, F.txMemo)].filter(Boolean).join('・');
+      return '<button class="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-slate-50" data-tx="' + esc(pick(t, F.txId)) + '">' +
+        '<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg ' + (inc2 ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700') + '">' + (inc2 ? '↓' : '↑') + '</div>' +
         '<div class="min-w-0 flex-1"><p class="truncate font-medium">' + esc(cat ? (pick(cat, F.catName) || '未分類') : '未分類') +
-        (pass ? ' <span class="ml-1 rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700">代收代付</span>' : '') + '</p>' +
+        (pass ? ' <span class="badge ml-1 bg-sky-100 text-sky-700">代收代付</span>' : '') +
+        (unsettled ? ' <span class="badge ml-1 bg-amber-100 text-amber-800">' + esc(pick(t, F.txStatus)) + '</span>' : '') +
+        (pick(t, F.txInvoice) ? ' <span title="有憑證">🧾</span>' : '') + (pick(t, F.txClaim) ? ' <span title="請款單">📝</span>' : '') + '</p>' +
         '<p class="truncate text-xs text-slate-500">' + esc(sub) + '</p></div>' +
-        '<p class="shrink-0 text-base font-semibold ' + (inc ? 'text-emerald-600' : 'text-rose-600') + '">' + (inc ? '+' : '-') + fmt(num(pick(t, F.txAmount))) + '</p></div>';
+        '<p class="shrink-0 text-base font-semibold ' + (inc2 ? 'text-emerald-600' : 'text-rose-600') + '">' + (inc2 ? '+' : '-') + fmt(num(pick(t, F.txAmount))) + '</p></button>';
     }).join('');
+    $('#lMore').classList.toggle('hidden', rows.length <= LG.limit);
+    $$('#logList [data-tx]').forEach(b => b.onclick = () => openTxDetail(b.dataset.tx));
+  }
+
+  const findTx = id => S.allTx.find(x => String(pick(x, F.txId)) === id);
+
+  function openTxDetail(id) {
+    const t = findTx(id); if (!t) return;
+    const cat = catOfTx(t), pid = String(pick(t, F.txProject)), pr = S.projMap[pid], acc = S.accMap[String(pick(t, F.txAccount))];
+    const inv = S.invMap[String(pick(t, F.txInvoice))], claim = String(pick(t, F.txClaim)), e = txEntity(t), inc = txType(t) === 'income';
+    let h = '<div class="divide-y divide-slate-100 text-sm">' +
+      kv('編號', esc(id)) + kv('日期', esc(txDate(t))) + kv('事業體', e && e !== 'both' ? esc(entLabel(e)) : '') +
+      kv('類型', (inc ? '收入' : '支出') + (isPassTx(t) ? '（代收代付）' : '')) + kv('科目', cat ? esc(pick(cat, F.catName)) : '未分類') +
+      kv('案件', pid ? esc((pr ? pick(pr, F.projectName) + '・' : '') + pid) : '') + kv('資金帳戶', acc ? esc(pick(acc, F.accountName)) : '（尚未指定）') +
+      kv('往來對象', esc(contactName(pick(t, F.txContact)))) + kv('課稅別', esc(pick(t, F.txTaxType))) +
+      kv('未稅金額', money(netOf(t))) + kv('稅額', num(pick(t, F.txTax)) ? money(num(pick(t, F.txTax))) : '') + kv('含稅總額', '<b>' + money(num(pick(t, F.txAmount))) + '</b>') +
+      kv('款項狀態', esc(pick(t, F.txStatus))) + kv('摘要備註', esc(pick(t, F.txMemo))) +
+      kv('憑證', inv ? esc(pick(inv, F.invNo) || '（無號碼）') + (pick(inv, F.invImg) ? ' <a class="underline" target="_blank" rel="noopener" href="' + esc(pick(inv, F.invImg)) + '">📷 照片</a>' : '') : '') +
+      kv('請款單', esc(claim)) + kv('建檔人', esc(pick(t, F.txBy))) + '</div>';
+    if (claim) h += '<p class="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">這筆屬於請款單 ' + esc(claim) + '，不能在這裡修改或刪除。請到「更多 > 員工請款」處理。</p>';
+    else {
+      h += '<div class="mt-4 grid grid-cols-2 gap-2"><button class="btn-sm" id="txEdit">✏️ 編輯</button><button class="btn-ghost !text-rose-700" id="txDel">🗑 刪除</button></div>';
+      if (!inv) h += '<button class="btn-ghost mt-2 w-full" id="txAtt">🧾 補上憑證</button>';
+    }
+    openSheet('明細', h);
+    if ($('#txEdit')) $('#txEdit').onclick = () => openTxEdit(id);
+    if ($('#txDel')) $('#txDel').onclick = () => deleteTx(id, $('#txDel'));
+    if ($('#txAtt')) $('#txAtt').onclick = () => openTxAttach(id);
+  }
+
+  async function deleteTx(id, btn) {
+    const t = findTx(id), amt = t ? money(num(pick(t, F.txAmount))) : '';
+    if (!confirm('確定刪除這筆明細（' + id + '・' + amt + '）？\n帳戶餘額與報表會跟著更新；刪除前的內容會保留在 Audit_Log 分頁。')) return;
+    btn.disabled = true; btn.innerHTML = spinner();
+    try {
+      const res = await apiPost('deleteTransaction', { tx_id: id });
+      closeSheet(); toast('✓ 已刪除' + (res.invoice_deleted ? '（連同憑證 ' + res.invoice_deleted + '）' : '')); await loadData(true);
+    } catch (e) { if (e.code === 401) return doLogout('密碼已失效或錯誤，請重新登入'); toast(e.message, 5000); btn.disabled = false; btn.textContent = '🗑 刪除'; }
+  }
+
+  /* ---------- 編輯明細 ---------- */
+  const etRate = () => { const t = CONFIG.taxTypes.find(x => x.value === $('#etTaxType').value); return t ? t.rate : 0; };
+  function etUpdateUI() { const r = etRate(); $('#etTaxWrap').classList.toggle('hidden', r === 0); $('#etNetLbl').textContent = r === 0 ? '金額' : '未稅金額'; }
+  function etCalc(from) {
+    const rate = etRate(), net = num($('#etNet').value);
+    if (rate === 0) { $('#etTax').value = ''; $('#etTotal').value = ''; }
+    else if (from === 'net' || from === 'type') {
+      if ($('#etNet').value === '') { $('#etTax').value = ''; $('#etTotal').value = ''; }
+      else { const tax = Math.round(net * rate); $('#etTax').value = tax; $('#etTotal').value = net + tax; }
+    } else if (from === 'tax') $('#etTotal').value = net + num($('#etTax').value);
+    else if (from === 'total') $('#etTax').value = Math.round((num($('#etTotal').value) - net) * 100) / 100;
+  }
+  const etAmount = () => etRate() === 0 ? num($('#etNet').value) : num($('#etTotal').value);
+
+  function refreshEditOptions(init) {
+    const ent = $('#etEnt').value, ty = $('#etType').value;
+    const projs = ent === 'shop' ? [{ v: CONFIG.shopProjectId, l: CONFIG.shopProjectId + ' 金香鋪營運' }]
+      : S.projects.map(projectInfo).filter(i => i.entity === 'life' && (!i.closed || (init && i.id === init.project))).map(i => ({ v: i.id, l: i.name + '・' + i.id }));
+    fillSelect($('#etProject'), projs, ent === 'shop' ? null : '（無案件）');
+    const kinds = ty === 'income' ? ['income', 'pass', ''] : ['expense', 'pass', ''];
+    const cats = S.categories.filter(c => (isActive(c) || (init && String(pick(c, F.catId)) === init.category)) && inEntity(categoryEntity(c), ent) && kinds.includes(catKind(c)));
+    fillSelect($('#etCat'), cats.map(c => ({ v: pick(c, F.catId), l: pick(c, F.catName) })), '請選擇');
+    let accts = S.accounts.filter(a => isActive(a) && inEntity(accountEntity(a), ent)); if (!accts.length) accts = S.accounts;
+    fillSelect($('#etAcc'), accts.map(a => ({ v: pick(a, F.accountId), l: pick(a, F.accountName) })), null);
+    fillSelect($('#etStatus'), (ty === 'income' ? [V.received, V.unreceived] : [V.paid, V.unpaid]).map(s => ({ v: s, l: s })), null);
+    if (init) { $('#etProject').value = ent === 'shop' ? CONFIG.shopProjectId : init.project; $('#etCat').value = init.category; $('#etAcc').value = init.account; $('#etStatus').value = init.status; }
+  }
+
+  function openTxEdit(id) {
+    const t = findTx(id); if (!t) return;
+    let ent = txEntity(t); if (!ent || ent === 'both') ent = 'life';
+    const ty = txType(t) || 'expense', rate = (CONFIG.taxTypes.find(x => x.value === String(pick(t, F.txTaxType))) || { rate: 0 }).rate;
+    const init = { project: String(pick(t, F.txProject)), category: String(pick(t, F.txCategory)), account: String(pick(t, F.txAccount)), status: String(pick(t, F.txStatus)) };
+    const html =
+      '<p class="text-xs text-slate-500">' + esc(id) + '</p>' +
+      fi('etDate', '日期', inp('etDate', 'date')) +
+      '<div class="grid grid-cols-2 gap-3">' + fi('etEnt', '事業體', selHtml('etEnt', CONFIG.entities.map(e => ({ v: e.key, l: e.label })))) +
+        fi('etType', '收支類型', selHtml('etType', [{ v: 'income', l: '收入' }, { v: 'expense', l: '支出' }]))+ '</div>' +
+      fi('etProject', '關聯案件', selHtml('etProject', [])) + fi('etCat', '會計科目', selHtml('etCat', [])) + fi('etAcc', '資金帳戶', selHtml('etAcc', [])) +
+      fi('etStatus', '款項狀態', selHtml('etStatus', [])) +
+      fi('etContact', '往來對象', selHtml('etContact', S.contacts.filter(isActive).map(c => ({ v: pick(c, F.contactId), l: pick(c, F.contactName) })), '（不指定）')) +
+      fi('etTaxType', '課稅別', selHtml('etTaxType', CONFIG.taxTypes.map(x => ({ v: x.value, l: x.label })))) +
+      fi('etNet', '<span id="etNetLbl">未稅金額</span>', inp('etNet', 'number', 'inputmode="decimal" min="0" step="any"')) +
+      '<div id="etTaxWrap" class="grid grid-cols-2 gap-3">' + fi('etTax', '稅額', inp('etTax', 'number', 'inputmode="decimal" step="any"')) + fi('etTotal', '含稅總額', inp('etTotal', 'number', 'inputmode="decimal" step="any"')) + '</div>' +
+      fi('etMemo', '摘要備註', '<textarea id="etMemo" rows="2" class="inp"></textarea>');
+    openForm('編輯明細', html, '儲存變更', async () => {
+      const T = W.tx, amount = etAmount();
+      if (!(amount > 0)) throw new Error('請輸入大於 0 的金額');
+      if (!$('#etDate').value) throw new Error('請選擇日期');
+      if (!$('#etCat').value) throw new Error('請選擇會計科目');
+      if (!$('#etAcc').value) throw new Error('請選擇資金帳戶');
+      const tyv = $('#etType').value, d = {};
+      d[T.id] = id; d[T.date] = $('#etDate').value; d[T.entity] = entValue($('#etEnt').value); d[T.type] = tyv === 'income' ? V.income : V.expense;
+      d[T.project] = $('#etProject').value; d[T.category] = $('#etCat').value; d[T.account] = $('#etAcc').value; d[T.contact] = $('#etContact').value;
+      d[T.net] = num($('#etNet').value); d[T.taxType] = $('#etTaxType').value; d[T.taxAmount] = etRate() === 0 ? 0 : num($('#etTax').value);
+      d[T.amount] = amount; d[T.payStatus] = $('#etStatus').value; d[T.memo] = $('#etMemo').value.trim();
+      await apiPost('updateTransaction', d);
+      closeSheet(); toast('✓ 明細已更新，餘額與報表已重新計算'); await loadData(true);
+    });
+    $('#etEnt').value = ent; $('#etType').value = ty; refreshEditOptions(init);
+    $('#etDate').value = txDate(t); $('#etContact').value = String(pick(t, F.txContact)); $('#etMemo').value = String(pick(t, F.txMemo));
+    $('#etTaxType').value = String(pick(t, F.txTaxType)) || (rate ? CONFIG.taxTypes.find(x => x.rate > 0).value : CONFIG.taxTypes.find(x => x.rate === 0).value);
+    const total = num(pick(t, F.txAmount));
+    if (etRate() === 0) { $('#etNet').value = total; } else { $('#etNet').value = netOf(t); $('#etTax').value = num(pick(t, F.txTax)); $('#etTotal').value = total; }
+    etUpdateUI();
+    $('#etEnt').onchange = () => refreshEditOptions(); $('#etType').onchange = () => refreshEditOptions();
+    $('#etTaxType').onchange = () => { etUpdateUI(); etCalc('type'); };
+    $('#etNet').oninput = () => etCalc('net'); $('#etTax').oninput = () => etCalc('tax'); $('#etTotal').oninput = () => etCalc('total');
+  }
+
+  /* ---------- 補上憑證 ---------- */
+  function openTxAttach(id) {
+    const t = findTx(id); if (!t) return;
+    const c = S.conMap[String(pick(t, F.txContact))], inc = txType(t) === 'income';
+    const html =
+      '<p class="text-sm text-slate-500">' + esc(id) + '・' + money(num(pick(t, F.txAmount))) + '</p>' +
+      '<div class="grid grid-cols-2 gap-3">' + fi('atNo', '發票號碼', inp('atNo', 'text', 'maxlength="12" autocapitalize="characters" placeholder="AB12345678"')) +
+        fi('atTax', '對方統編', inp('atTax', 'text', 'inputmode="numeric" maxlength="8"')) + '</div>' +
+      fi('atFile', '憑證照片（選填，會存到雲端硬碟）', '<input id="atFile" type="file" accept="image/*" class="inp">') +
+      '<p class="text-xs text-slate-400">在 Invoices 建立一筆憑證紀錄並關聯這筆明細。</p>';
+    openForm('補上憑證', html, '儲存憑證', async () => {
+      const no = val('atNo').toUpperCase().replace(/[^A-Z0-9]/g, ''), tax = val('atTax').replace(/\D/g, '');
+      const file = $('#atFile').files && $('#atFile').files[0];
+      if (!no && !file) throw new Error('請輸入發票號碼，或選擇一張憑證照片');
+      if (tax && tax.length !== 8) throw new Error('統編必須是 8 位數字');
+      const invoice = { invoice_no: no, direction: inc ? V.invoiceOut : V.invoiceIn, invoice_date: txDate(t), counterparty_tax_id: tax };
+      if (file) invoice.image = { mimeType: 'image/jpeg', base64: await blobToBase64(await compressImage(file)) };
+      const res = await apiPost('attachInvoice', { tx_id: id }, { invoice: invoice, timeout: 60000 });
+      closeSheet(); toast('✓ 已補上憑證 ' + res.invoice_id); await loadData(true);
+    });
+    if (c && pick(c, F.contactTaxId)) $('#atTax').value = String(pick(c, F.contactTaxId));
+  }
+
+  /* ==========================================================
+   * 往來對象清單
+   * ========================================================== */
+  const CT = { q: '', role: 'all' };
+  const roleKey = c => { const r = String(pick(c, F.contactRole)); return /家屬|客戶/.test(r) ? 'client' : /供應|廠商|協力/.test(r) ? 'vendor' : /員工/.test(r) ? 'staff' : 'other'; };
+  function renderContacts() {
+    const el = $('#contactList'); if (!el) return;
+    if (!S.data) { el.innerHTML = '<div class="py-10 text-center">' + spinner() + '</div>'; return; }
+    const q = low(CT.q);
+    const list = S.contacts.filter(c => CT.role === 'all' || roleKey(c) === CT.role)
+      .filter(c => !q || low([pick(c, F.contactName), pick(c, F.contactPhone), pick(c, F.contactTaxId), pick(c, F.contactRole)].join(' ')).includes(q))
+      .sort((a, b) => String(pick(a, F.contactName)).localeCompare(String(pick(b, F.contactName)), 'zh-Hant'));
+    if (!list.length) { el.innerHTML = '<p class="py-10 text-center text-sm text-slate-500">沒有符合的往來對象</p>'; return; }
+    el.innerHTML = list.map(c => '<button class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left active:bg-slate-50" data-con="' + esc(pick(c, F.contactId)) + '">' +
+      '<div class="min-w-0"><p class="truncate font-medium">' + esc(pick(c, F.contactName)) + '</p>' +
+      '<p class="truncate text-xs text-slate-500">' + esc([pick(c, F.contactPhone), pick(c, F.contactTaxId) ? '統編 ' + pick(c, F.contactTaxId) : ''].filter(Boolean).join('・') || '—') + '</p></div>' +
+      '<span class="badge shrink-0 bg-slate-100 text-slate-600">' + esc(pick(c, F.contactRole) || '未分類') + '</span></button>').join('');
+    $$('#contactList [data-con]').forEach(b => b.onclick = () => openContactDetail(b.dataset.con));
+  }
+
+  function openContactDetail(id) {
+    const c = S.conMap[id]; if (!c) return;
+    const txs = S.allTx.filter(t => String(pick(t, F.txContact)) === id);
+    const sum = f => txs.filter(f).reduce((s, t) => s + num(pick(t, F.txAmount)), 0);
+    const recvd = sum(t => txType(t) === 'income' && !isUnsettled(t)), paid = sum(t => txType(t) === 'expense' && !isUnsettled(t));
+    const toRecv = sum(t => txType(t) === 'income' && isUnsettled(t)), toPay = sum(t => txType(t) === 'expense' && isUnsettled(t));
+    const projs = S.projects.filter(p => String(pick(p, F.clientId)) === id).map(projectInfo);
+    const phone = String(pick(c, F.contactPhone));
+    let h = '<div class="divide-y divide-slate-100 text-sm">' + kv('編號', esc(id)) + kv('身分', esc(pick(c, F.contactRole))) + kv('電話', esc(phone)) +
+      kv('統編', esc(pick(c, F.contactTaxId))) + kv('匯款資訊', esc(pick(c, 'bank_info'.split(',')))) + kv('備註', esc(pick(c, F.contactNote))) + '</div>';
+    h += '<p class="mb-2 mt-4 text-sm font-semibold text-slate-500">往來統計（共 ' + txs.length + ' 筆）</p><div class="grid grid-cols-2 gap-2 text-sm">' +
+      [['已收', recvd, 'text-emerald-600'], ['已付', paid, 'text-rose-600'], ['待收', toRecv, 'text-amber-700'], ['待付', toPay, 'text-sky-700']]
+        .map(a => '<div class="rounded-xl bg-slate-50 p-3"><p class="text-xs text-slate-500">' + a[0] + '</p><p class="font-bold ' + a[2] + '">' + money(a[1]) + '</p></div>').join('') + '</div>';
+    if (projs.length) h += '<p class="mb-2 mt-4 text-sm font-semibold text-slate-500">委託的案件</p><div class="space-y-1 text-sm">' +
+      projs.map(i => '<p>' + esc(i.name) + ' <span class="badge bg-slate-100 text-slate-600">' + esc(i.status) + '</span></p>').join('') + '</div>';
+    h += '<div class="mt-4 grid grid-cols-2 gap-2"><button class="btn-sm" id="ctEdit">✏️ 編輯</button>' +
+      (phone ? '<a class="btn-ghost text-center" href="tel:' + esc(phone.replace(/[^\d+]/g, '')) + '">📞 撥打</a>' : '<span></span>') + '</div>';
+    openSheet(String(pick(c, F.contactName)), h);
+    $('#ctEdit').onclick = () => openContactEdit(id);
+  }
+
+  function openContactEdit(id) {
+    const c = S.conMap[id]; if (!c) return;
+    const role = String(pick(c, F.contactRole)), roles = [CONFIG.roleClient, CONFIG.roleVendor, CONFIG.roleStaff];
+    if (role && !roles.includes(role)) roles.push(role);
+    const html =
+      fi('ekName', '姓名／公司名稱', inp('ekName', 'text')) + fi('ekRole', '身分角色', selHtml('ekRole', roles.map(r => ({ v: r, l: r })))) +
+      '<div class="grid grid-cols-2 gap-3">' + fi('ekTax', '統一編號', inp('ekTax', 'text', 'inputmode="numeric" maxlength="8"')) + fi('ekPhone', '聯絡電話', inp('ekPhone', 'tel', 'inputmode="tel"')) + '</div>' +
+      fi('ekBank', '匯款帳號資訊', inp('ekBank', 'text')) + fi('ekNote', '備註', inp('ekNote', 'text'));
+    openForm('編輯往來對象', html, '儲存變更', async () => {
+      const K = W.con;
+      if (!val('ekName')) throw new Error('請輸入姓名或公司名稱');
+      if (val('ekTax') && !/^\d{8}$/.test(val('ekTax'))) throw new Error('統編必須是 8 位數字');
+      const d = { contact_id: id }; d[K.name] = val('ekName'); d[K.role] = $('#ekRole').value; d[K.taxId] = val('ekTax'); d[K.phone] = val('ekPhone'); d[K.bank] = val('ekBank'); d[K.note] = val('ekNote');
+      await apiPost('updateContact', d);
+      closeSheet(); toast('✓ 已更新'); await loadData(true);
+    });
+    $('#ekName').value = String(pick(c, F.contactName)); $('#ekRole').value = role || CONFIG.roleClient; $('#ekTax').value = String(pick(c, F.contactTaxId));
+    $('#ekPhone').value = String(pick(c, F.contactPhone)); $('#ekBank').value = String(pick(c, F.contactBank)); $('#ekNote').value = String(pick(c, F.contactNote));
+  }
+
+  /* ==========================================================
+   * 憑證清單
+   * ========================================================== */
+  const IV = { q: '', dir: 'all' };
+  const invCounterparty = v => { const c = S.taxMap[String(pick(v, F.invTax))]; return c ? String(pick(c, F.contactName)) : String(pick(v, F.invTax)); };
+  function renderInvoices() {
+    const el = $('#invList'); if (!el) return;
+    if (!S.data) { el.innerHTML = '<div class="py-10 text-center">' + spinner() + '</div>'; return; }
+    const q = low(IV.q);
+    const list = S.invoices.filter(v => IV.dir === 'all' || String(pick(v, F.invDir)) === IV.dir).filter(v => inFilter(normEntity(pick(v, F.invEntity))))
+      .filter(v => !q || low([pick(v, F.invNo), pick(v, F.invId), invCounterparty(v), pick(v, F.invTax)].join(' ')).includes(q))
+      .sort((a, b) => String(pick(b, F.invDate)).localeCompare(String(pick(a, F.invDate))) || String(pick(b, F.invId)).localeCompare(String(pick(a, F.invId))));
+    if (!list.length) { el.innerHTML = '<p class="py-10 text-center text-sm text-slate-500">還沒有憑證。記帳時填發票號碼或拍照，就會自動建立。</p>'; return; }
+    el.innerHTML = list.map(v => {
+      const out = String(pick(v, F.invDir)) === V.invoiceOut;
+      return '<button class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left active:bg-slate-50" data-inv="' + esc(pick(v, F.invId)) + '">' +
+        '<div class="min-w-0"><p class="truncate font-medium">' + esc(pick(v, F.invNo) || '（無號碼收據）') + (pick(v, F.invImg) ? ' 📷' : '') + '</p>' +
+        '<p class="truncate text-xs text-slate-500">' + esc(String(pick(v, F.invDate)).slice(0, 10)) + '・' + esc(invCounterparty(v) || '—') + '</p></div>' +
+        '<div class="shrink-0 text-right"><p class="font-semibold">' + money(num(pick(v, F.invAmt))) + '</p><span class="badge ' + (out ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600') + '">' + esc(pick(v, F.invDir) || '—') + '</span></div></button>';
+    }).join('');
+    $$('#invList [data-inv]').forEach(b => b.onclick = () => openInvoiceDetail(b.dataset.inv));
+  }
+
+  function openInvoiceDetail(id) {
+    const v = S.invMap[id]; if (!v) return;
+    const t = S.allTx.find(x => String(pick(x, F.txInvoice)) === id), img = String(pick(v, F.invImg)), e = normEntity(pick(v, F.invEntity));
+    let h = '<div class="divide-y divide-slate-100 text-sm">' + kv('憑證編號', esc(id)) + kv('發票／收據號碼', esc(pick(v, F.invNo)) || '（無號碼）') + kv('方向', esc(pick(v, F.invDir))) +
+      kv('事業體', e && e !== 'both' ? esc(entLabel(e)) : '') + kv('日期', esc(String(pick(v, F.invDate)).slice(0, 10))) + kv('對方', esc(invCounterparty(v))) +
+      kv('統編', esc(pick(v, F.invTax))) + kv('含稅總額', '<b>' + money(num(pick(v, F.invAmt))) + '</b>') + kv('狀態', esc(pick(v, F.invStatus))) + '</div>';
+    if (img) h += '<a class="btn mt-4" target="_blank" rel="noopener" href="' + esc(img) + '">📷 開啟憑證照片</a><p class="mt-1 text-center text-[11px] text-slate-400">照片在你的雲端硬碟，需用有權限的 Google 帳號開啟</p>';
+    if (t) h += '<button class="btn-ghost mt-3 w-full" id="ivTx">查看關聯明細 ' + esc(pick(t, F.txId)) + '</button>';
+    openSheet('憑證', h);
+    if (t && $('#ivTx')) $('#ivTx').onclick = () => openTxDetail(String(pick(t, F.txId)));
   }
 
   /* ==========================================================
    * 設定面板
    * ========================================================== */
   function openSettings() {
-    const keys = (rows) => rows && rows[0] ? Object.keys(rows[0]).join(', ') : '（無資料列）';
+    const keys = rows => rows && rows[0] ? Object.keys(rows[0]).join(', ') : '（無資料列）';
     const d = S.data || {};
     const txKeys = d.transactions && d.transactions[0] ? Object.keys(d.transactions[0]) : null;
-    const missing = txKeys ? Object.keys(W).map(k => W[k]).filter(c => !txKeys.includes(c)) : null;
+    const missing = txKeys ? Object.keys(W.tx).map(k => W.tx[k]).filter(c => !txKeys.includes(c)) : null;
     const h = '<div class="space-y-4 text-sm">' +
       '<div class="rounded-xl bg-slate-50 p-3"><p class="text-xs text-slate-500">已連線的後端</p><p class="break-all text-xs">' + esc(S.url) + '</p></div>' +
+      '<div><label class="lbl" for="setBy">建檔人名稱（寫入每筆明細的 created_by）</label><div class="flex gap-2">' +
+        '<input id="setBy" class="inp" value="' + esc(createdBy()) + '"><button id="setBySave" class="btn-sm shrink-0">儲存</button></div></div>' +
       (isStandalone ? '' : inAppBrowser
         ? '<div class="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">你目前在 LINE／Facebook 等 App 內建瀏覽器，無法加入主畫面。請點右上角選單，選「以預設瀏覽器開啟」或「用 Chrome 開啟」，再安裝。</div>'
         : deferredInstall ? '<button id="btnInstall" class="btn !bg-amber-500 !text-slate-900">📲 安裝到主畫面</button>'
         : '<div class="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">安裝方式：Chrome 右上角 ⋮ 選單 →「安裝應用程式」或「加到主畫面」。</div>') +
       '<button id="btnReload" class="btn !bg-slate-700">重新載入資料</button>' +
       '<details class="rounded-xl bg-slate-50 p-3"><summary class="cursor-pointer font-medium">欄位對應診斷</summary>' +
-      '<div class="mt-2 space-y-2 text-xs text-slate-600 break-all">' +
+      '<div class="mt-2 space-y-2 break-all text-xs text-slate-600">' +
       '<p><b>Accounts：</b>' + esc(keys(d.accounts)) + '</p><p><b>Categories：</b>' + esc(keys(d.categories)) + '</p>' +
       '<p><b>Projects：</b>' + esc(keys(d.projects)) + '</p><p><b>Contacts：</b>' + esc(keys(d.contacts)) + '</p>' +
-      '<p><b>Transactions：</b>' + esc(keys(d.transactions)) + '</p>' +
+      '<p><b>Transactions：</b>' + esc(keys(d.transactions)) + '</p><p><b>Transfers：</b>' + esc(keys(d.transfers)) + '</p>' +
+      '<p><b>Expense_Claims：</b>' + esc(keys(d.expense_claims)) + '</p>' +
       (missing ? '<p class="text-amber-700"><b>記帳時試算表缺少的欄位：</b>' + (missing.length ? esc(missing.join(', ')) : '無') + '</p>' : '') +
-      '<p><b>all_transactions：</b>' + (d.all_transactions ? '✓ 已提供' : '✗ 未提供（案件統計僅含最近 100 筆）') + '</p>' +
-      '</div></details>' +
+      '<p><b>all_transactions：</b>' + (d.all_transactions ? '✓ 已提供' : '✗ 未提供（案件統計僅含最近 100 筆）') + '</p></div></details>' +
       '<button id="btnLogout" class="btn !bg-rose-600">登出並清除此裝置的密碼</button></div>';
     openSheet('設定', h);
+    $('#setBySave').onclick = () => { lsSet(LS.by, val('setBy') || CONFIG.defaultCreatedBy); toast('✓ 已儲存'); };
     $('#btnReload').onclick = () => { closeSheet(); loadData(); };
     const bi = $('#btnInstall');
     if (bi) bi.onclick = async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; closeSheet(); };
@@ -994,7 +1856,10 @@
   /* ==========================================================
    * 初始化
    * ========================================================== */
-  function renderAll() { renderDash(); renderProjects(); renderLogs(false); if (S.tab === 'add') refreshFormOptions(); else if (!$('#fAccount').options.length) refreshFormOptions(); }
+  function renderAll() {
+    renderDash(); renderProjects(); renderLogs(false); renderMore(); renderReport(); renderContacts(); renderInvoices();
+    if (S.tab === 'add' || !$('#fAccount').options.length) refreshFormOptions();
+  }
 
   let uiReady = false;
   function initUI() {
@@ -1009,16 +1874,50 @@
       refreshFormOptions();
     });
     bindSeg('#fPassDir', v => { FS.passDir = v; refreshFormOptions(); });
+    bindSeg('#fPay', v => { FS.paid = v === 'paid'; calcTax('summary'); });
 
     $('#fTaxType').addEventListener('change', updateTaxUI);
     $('#fNet').addEventListener('input', () => calcTax('net'));
     $('#fTax').addEventListener('input', () => calcTax('tax'));
     $('#fTotal').addEventListener('input', () => calcTax('total'));
     $('#fAccount').addEventListener('change', e => lsSet('lastAccount_' + FS.entity, e.target.value));
+    $('#fContact').addEventListener('change', e => {                     // 選到有統編的往來對象 → 自動帶入統編
+      const c = S.conMap[e.target.value];
+      if (c && !$('#fTaxId').value && pick(c, F.contactTaxId)) $('#fTaxId').value = String(pick(c, F.contactTaxId));
+    });
     $('#btnSave').addEventListener('click', saveTx);
     $('#btnOcr').addEventListener('click', () => $('#ocrFile').click());
     $('#ocrFile').addEventListener('change', e => handleOcrFile(e.target.files[0]));
     $('#projSearch').addEventListener('input', renderProjects);
+    $('#btnNewProj').addEventListener('click', openProjectForm);
+    bindSeg('#pFilter', v => { PF = v; renderProjects(); });
+
+    // 明細頁
+    const lgRender = () => { LG.limit = 50; renderLogs(false); };
+    $('#lPrev').addEventListener('click', () => { LG.ym = shiftYm(LG.ym || ym0(), -1); lgRender(); });
+    $('#lNext').addEventListener('click', () => { LG.ym = shiftYm(LG.ym || ym0(), 1); lgRender(); });
+    $('#lYm').addEventListener('change', e => { LG.ym = e.target.value; lgRender(); });
+    $('#lNow').addEventListener('click', () => { LG.ym = ym0(); lgRender(); });
+    $('#lAll').addEventListener('click', () => { LG.ym = ''; lgRender(); });
+    $('#lSearch').addEventListener('input', e => { LG.q = e.target.value; lgRender(); });
+    bindSeg('#lFilter', v => { LG.unsettled = v === 'unsettled'; lgRender(); });
+    $('#lMore').addEventListener('click', () => { LG.limit += 50; renderLogs(false); });
+
+    // 損益報表
+    bindSeg('#rMode', v => { RP.mode = v; renderReport(); });
+    bindSeg('#rBasis', v => { RP.basis = v; renderReport(); });
+    $('#rPrev').addEventListener('click', () => { if (RP.mode === 'month') RP.ym = shiftYm(RP.ym, -1); else RP.year = String(Number(RP.year) - 1); renderReport(); });
+    $('#rNext').addEventListener('click', () => { if (RP.mode === 'month') RP.ym = shiftYm(RP.ym, 1); else RP.year = String(Number(RP.year) + 1); renderReport(); });
+    $('#rYm').addEventListener('change', e => { if (e.target.value) { RP.ym = e.target.value; renderReport(); } });
+    $('#rYear').addEventListener('change', e => { if (/^\d{4}$/.test(e.target.value)) { RP.year = e.target.value; renderReport(); } });
+
+    // 往來對象、憑證
+    $('#cSearch').addEventListener('input', e => { CT.q = e.target.value; renderContacts(); });
+    bindSeg('#cRole', v => { CT.role = v; renderContacts(); });
+    $('#cNew').addEventListener('click', openContactForm);
+    $('#iSearch').addEventListener('input', e => { IV.q = e.target.value; renderInvoices(); });
+    bindSeg('#iDir', v => { IV.dir = v; renderInvoices(); });
+    $$('[data-back]').forEach(b => b.addEventListener('click', () => setTab('more')));
 
     $$('.nav-btn').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
     $('#btnRefresh').addEventListener('click', () => loadData());
@@ -1026,7 +1925,6 @@
     $('#sheetClose').addEventListener('click', closeSheet);
     $('#sheetMask').addEventListener('click', closeSheet);
 
-    // 回到 App 且資料超過 2 分鐘 → 靜默更新
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && S.url && Date.now() - S.lastLoad > 120000) loadData(true);
     });
@@ -1039,7 +1937,6 @@
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
   }
-  // 捕捉「可安裝」事件，讓設定面板能一鍵安裝
   let deferredInstall = null;
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; });
   window.addEventListener('appinstalled', () => { deferredInstall = null; toast('✓ 已安裝到主畫面'); });
