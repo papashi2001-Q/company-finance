@@ -87,7 +87,7 @@
         <button id="btnSettings" class="flex h-10 w-10 items-center justify-center rounded-full text-xl active:bg-slate-700" aria-label="設定">⚙</button>
       </div>
     </div>
-    <div class="px-3 pb-2">
+    <div id="entityBar" class="px-3 pb-2">
       <div id="entitySeg" class="seg-d grid-cols-3">
         <button data-val="all" class="on">全部</button>
         <button data-val="life">生命禮儀</button>
@@ -151,7 +151,7 @@
           <label class="lbl" for="fAccount">資金帳戶</label>
           <select id="fAccount" class="inp"></select>
         </div>
-        <div>
+        <div id="fPayWrap">
           <span class="lbl">款項狀態</span>
           <div id="fPay" class="seg-l grid-cols-2">
             <button data-val="paid" class="on" id="fPayA">已付款</button>
@@ -270,6 +270,31 @@
       <div id="contactList" class="card !p-0 divide-y divide-slate-100"></div>
     </section>
 
+    <!-- ===== 員工帳號 ===== -->
+    <section id="view-staffacc" class="hidden space-y-3">
+      <button data-back class="btn-ghost">← 返回</button>
+      <div class="card text-sm text-slate-600">
+        <p class="font-semibold text-slate-900">員工登入帳號</p>
+        <p class="mt-1">每位員工有「自己的」密碼。員工用自己的密碼登入，系統就知道是誰，並限制他只能記帳、看自己的記錄、請款。</p>
+        <p class="mt-1 text-xs text-slate-500">密碼設定後系統只保留加密後的值，不會再顯示，忘記了只能重設。員工離職請按「停用登入」。</p>
+      </div>
+      <div id="staffAccList" class="card !p-0 divide-y divide-slate-100"></div>
+    </section>
+
+    <!-- ===== 帳戶管理 ===== -->
+    <section id="view-accounts" class="hidden space-y-3">
+      <div class="flex items-center gap-2"><button data-back class="btn-ghost">← 返回</button><button id="aNew" class="btn-sm ml-auto">＋ 新增帳戶</button></div>
+      <div id="accountList" class="card !p-0 divide-y divide-slate-100"></div>
+    </section>
+
+    <!-- ===== 科目管理 ===== -->
+    <section id="view-categories" class="hidden space-y-3">
+      <div class="flex items-center gap-2"><button data-back class="btn-ghost">← 返回</button><button id="kNew" class="btn-sm ml-auto">＋ 新增科目</button></div>
+      <input id="kSearch" class="inp" type="search" placeholder="搜尋科目名稱、代碼">
+      <div id="kType" class="seg-l grid-cols-5"><button data-val="all" class="on">全部</button><button data-val="收入">收入</button><button data-val="營業成本">成本</button><button data-val="營業費用">費用</button><button data-val="代收代付">代收付</button></div>
+      <div id="categoryList" class="card !p-0 overflow-hidden divide-y divide-slate-100"></div>
+    </section>
+
     <!-- ===== 憑證清單 ===== -->
     <section id="view-invoices" class="hidden space-y-3">
       <button data-back class="btn-ghost">← 返回</button>
@@ -285,12 +310,12 @@
   </main>
 
   <nav class="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white safe-b">
-    <div class="mx-auto grid max-w-xl grid-cols-5">
-      <button class="nav-btn on" data-tab="dash"><span class="text-xl">🏠</span>首頁</button>
+    <div id="navGrid" class="mx-auto grid max-w-xl grid-cols-5">
+      <button class="nav-btn on" data-tab="dash" data-admin><span class="text-xl">🏠</span>首頁</button>
       <button class="nav-btn" data-tab="add"><span class="text-xl">✏️</span>記帳</button>
-      <button class="nav-btn" data-tab="logs"><span class="text-xl">🧾</span>明細</button>
-      <button class="nav-btn" data-tab="proj"><span class="text-xl">📋</span>案件</button>
-      <button class="nav-btn" data-tab="more"><span class="text-xl">⋯</span>更多</button>
+      <button class="nav-btn" data-tab="logs"><span class="text-xl">🧾</span><span id="navLogsLbl">明細</span></button>
+      <button class="nav-btn" data-tab="proj" data-admin><span class="text-xl">📋</span>案件</button>
+      <button class="nav-btn" data-tab="more"><span id="navMoreIcon" class="text-xl">⋯</span><span id="navMoreLbl">更多</span></button>
     </div>
   </nav>
 </div>
@@ -350,13 +375,14 @@
               end: 'end_date', status: 'status', manager: 'manager', note: 'note', id: 'project_id' },
       tr: { date: 'date', from: 'from_account_id', to: 'to_account_id', amount: 'amount', fee: 'fee', note: 'note' },
       claim: { date: 'apply_date', emp: 'employee_id', entity: 'business_unit', amount: 'total_amount' },
+      acc: { entity: 'business_unit' },
       con: { name: 'name', role: 'role', taxId: 'tax_id', phone: 'phone', bank: 'bank_info', note: 'note' }
     },
 
     // 讀取時的欄位代碼（依序嘗試，取第一個有值的）
     F: {
       entity: ['business_unit'], active: ['is_active'],
-      accountId: ['account_id'], accountName: ['account_name'], accountType: ['account_type'], balance: ['current_balance'],
+      accountId: ['account_id'], accountInit: ['initial_balance'], accountName: ['account_name'], accountType: ['account_type'], balance: ['current_balance'],
       catId: ['category_id'], catName: ['category_name'], catType: ['type'],
       projectId: ['project_id'], projectName: ['project_name'], clientId: ['client_id'], status: ['status'],
       projStart: ['start_date'], projEnd: ['end_date'], contract: ['contract_amount'], manager: ['manager'], projNote: ['note'],
@@ -393,8 +419,8 @@
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const lsDel = k => { try { localStorage.removeItem(k); } catch (e) {} };
-  const createdBy = () => lsGet(LS.by) || CONFIG.defaultCreatedBy;
-  const val = id => ($('#' + id) ? $('#' + id).value.trim() : '');
+  const createdBy = () => (S.role === 'staff' && S.me && S.me.name) ? S.me.name : (lsGet(LS.by) || CONFIG.defaultCreatedBy);
+  const val = id => { const el = $('#' + id); return el && el.value != null ? String(el.value).trim() : ''; };
 
   let toastTimer;
   function toast(msg, ms) {
@@ -409,8 +435,8 @@
    * ========================================================== */
   const S = {
     url: '', token: '', data: null, entity: 'all', tab: 'dash',
-    loading: false, lastLoad: 0, openProject: null, partial: false,
-    accounts: [], categories: [], projects: [], contacts: [], txs: [], allTx: [], transfers: [], claims: [], invoices: [],
+    loading: false, lastLoad: 0, openProject: null, partial: false, role: 'admin', me: null,
+    accounts: [], categories: [], projects: [], contacts: [], txs: [], allTx: [], transfers: [], claims: [], invoices: [], staffLogins: [],
     accMap: {}, catMap: {}, projMap: {}, conMap: {}, invMap: {}, taxMap: {}, stats: {},
     ocrBlob: null, ocrB64: ''
   };
@@ -512,7 +538,7 @@
     const d = S.data;
     S.accounts = d.accounts || []; S.categories = d.categories || [];
     S.projects = d.projects || []; S.contacts = d.contacts || [];
-    S.txs = d.transactions || []; S.transfers = d.transfers || []; S.claims = d.expense_claims || []; S.invoices = d.invoices || [];
+    S.txs = d.transactions || []; S.transfers = d.transfers || []; S.claims = d.expense_claims || []; S.invoices = d.invoices || []; S.staffLogins = d.staff_logins || [];
     S.accMap = {}; S.catMap = {}; S.projMap = {}; S.conMap = {};
     S.accounts.forEach(a => S.accMap[String(pick(a, F.accountId))] = a);
     S.categories.forEach(c => S.catMap[String(pick(c, F.catId))] = c);
@@ -585,10 +611,7 @@
     if (!S.data) renderDash();
     if (!silent) renderLogs(true);
     try {
-      S.data = await apiGetAll(S.url, S.token);
-      S.lastLoad = Date.now();
-      derive();
-      renderAll();
+      acceptData(await apiGetAll(S.url, S.token));
     } catch (e) {
       if (e.code === 401) { doLogout('密碼已失效或錯誤，請重新登入'); return; }
       const b = $('#errBanner');
@@ -620,7 +643,7 @@
   }
   function doLogout(msg) {
     lsDel(LS.token); lsDel(LS.url);
-    S.url = ''; S.token = ''; S.data = null;
+    S.url = ''; S.token = ''; S.data = null; S.role = 'admin'; S.me = null;
     closeSheet();
     showLogin(msg);
   }
@@ -635,8 +658,8 @@
     try {
       const data = await apiGetAll(url, token);
       lsSet(LS.url, url); lsSet(LS.token, token);
-      S.url = url; S.token = token; S.data = data; S.lastLoad = Date.now();
-      derive(); initUI(); showApp(); renderAll();
+      S.url = url; S.token = token;
+      initUI(); showApp(); acceptData(data);
       $('#inToken').value = '';
     } catch (e) {
       err.textContent = e.code === 401 ? '密碼錯誤' : e.message;
@@ -647,9 +670,10 @@
   /* ==========================================================
    * 版面切換
    * ========================================================== */
-  const TITLES = { dash: '首頁', add: '快速記帳', logs: '收支明細', proj: '案件', more: '更多功能', report: '損益報表', contacts: '往來對象', invoices: '憑證清單' };
-  const NAV_OF = { report: 'more', contacts: 'more', invoices: 'more' };
+  const TITLES = { dash: '首頁', add: '快速記帳', logs: '收支明細', proj: '案件', more: '更多功能', report: '損益報表', contacts: '往來對象', invoices: '憑證清單', accounts: '帳戶管理', categories: '科目管理', staffacc: '員工帳號' };
+  const NAV_OF = { report: 'more', contacts: 'more', invoices: 'more', accounts: 'more', categories: 'more', staffacc: 'more' };
   function setTab(tab) {
+    if (S.role === 'staff' && !STAFF_TABS.includes(tab)) tab = 'add';
     S.tab = tab;
     Object.keys(TITLES).forEach(t => $('#view-' + t).classList.toggle('hidden', t !== tab));
     $$('.nav-btn').forEach(b => b.classList.toggle('on', b.dataset.tab === (NAV_OF[tab] || tab)));
@@ -663,6 +687,9 @@
     if (tab === 'report') renderReport();
     if (tab === 'contacts') renderContacts();
     if (tab === 'invoices') renderInvoices();
+    if (tab === 'accounts') renderAccountsMgr();
+    if (tab === 'categories') renderCategoriesMgr();
+    if (tab === 'staffacc') renderStaffAcc();
   }
 
   function bindSeg(sel, cb) {
@@ -882,7 +909,7 @@
     d[T.category] = category;
     if (project) d[T.project] = project;
     if ($('#fContact').value) d[T.contact] = $('#fContact').value;
-    d[T.payStatus] = FS.paid ? (income ? V.received : V.paid) : (income ? V.unreceived : V.unpaid);
+    d[T.payStatus] = (S.role === 'staff' || FS.paid) ? (income ? V.received : V.paid) : (income ? V.unreceived : V.unpaid);
     if ($('#fMemo').value.trim()) d[T.memo] = $('#fMemo').value.trim();
     d[T.createdBy] = createdBy();
 
@@ -1245,7 +1272,7 @@
     CI = [blankItem()];
     const html =
       fi('fcDate', '申請日期', inp('fcDate', 'date')) +
-      fi('fcEmp', '申請員工', selHtml('fcEmp', staffContacts().map(c => ({ v: pick(c, F.contactId), l: pick(c, F.contactName) })), '請選擇')) +
+      fi('fcEmp', '申請員工', S.role === 'staff' ? selHtml('fcEmp', [{ v: S.me.employee_id, l: S.me.name }]) : selHtml('fcEmp', staffContacts().map(c => ({ v: pick(c, F.contactId), l: pick(c, F.contactName) })), '請選擇')) +
       fi('fcEnt', '歸屬事業體', selHtml('fcEnt', CONFIG.entities.map(e => ({ v: e.key, l: e.label })))) +
       '<div><span class="lbl">請款品項（每項可選不同科目與案件）</span><div id="fcItems" class="space-y-3"></div>' +
       '<button type="button" id="fcAdd" class="btn-ghost mt-2 w-full">＋ 新增品項</button></div>' +
@@ -1266,6 +1293,7 @@
       closeSheet(); toast('✓ 已送出請款單 ' + res.id + '（' + items.length + ' 項）', 3500); await loadData(true);
     });
     $('#fcDate').value = todayStr(); $('#fcEnt').value = S.entity === 'shop' ? 'shop' : 'life';
+    if (S.role === 'staff') { $('#fcEmp').value = S.me.employee_id; $('#fcEmp').disabled = true; }
     const box = $('#fcItems');
     const onEdit = e => { const el = e.target; if (!el || !el.dataset || el.dataset.i === undefined) return; CI[Number(el.dataset.i)][el.dataset.k] = el.value; if (el.dataset.k === 'amount') updateClaimTotal(); };
     box.oninput = onEdit; box.onchange = onEdit;
@@ -1296,12 +1324,13 @@
     }
     const b = (k, label, cls) => '<button class="' + (cls || 'btn-ghost') + ' flex-1" data-cl="' + k + '" data-id="' + esc(id) + '">' + label + '</button>';
     let acts = '';
-    if (st === CS.pending) acts = b('approve', '核准', 'btn-sm') + b('reject', '駁回');
+    if (S.role === 'staff') acts = '<p class="text-xs text-slate-500">狀態：' + esc(st) + (st === CS.pending ? '，等待管理層審核。' : st === CS.approved ? '，已核准，等待撥款。' : st === CS.rejected ? '，已被駁回。' : '，已撥款。') + '</p>';
+    else if (st === CS.pending) acts = b('approve', '核准', 'btn-sm') + b('reject', '駁回');
     else if (st === CS.approved) acts = b('pay', '撥款', 'btn-sm') + b('reopen', '改回待審核');
     else if (st === CS.rejected) acts = b('reopen', '重新審核');
     else acts = '<p class="text-xs text-slate-500">已於 ' + esc(String(pick(c, F.clPaidDate)).slice(0, 10)) + ' 撥款，不能再變更。</p>';
     h += '<div class="mt-4 flex gap-2">' + acts + '</div>';
-    if (st !== CS.paid) h += '<button class="btn-ghost mt-2 w-full !text-rose-700" data-cl="delete" data-id="' + esc(id) + '">🗑 刪除這張請款單</button>';
+    if (st !== CS.paid && (S.role !== 'staff' || st === CS.pending || st === CS.rejected)) h += '<button class="btn-ghost mt-2 w-full !text-rose-700" data-cl="delete" data-id="' + esc(id) + '">🗑 刪除這張請款單</button>';
     openSheet('請款單明細', h);
     $$('#sheetBody [data-cl]').forEach(btn => btn.onclick = () => claimButton(btn));
   }
@@ -1384,13 +1413,16 @@
   function renderMore() {
     const el = $('#moreBody');
     if (!S.data) { el.innerHTML = '<div class="py-10 text-center">' + spinner() + '</div>'; return; }
+    if (S.role === 'staff') return renderStaffClaims(el);
     const act = (k, icon, label, sub) => '<button data-act="' + k + '" class="card text-left active:scale-[.98]"><p class="text-2xl">' + icon + '</p>' +
       '<p class="mt-1 font-semibold">' + label + '</p><p class="text-xs text-slate-500">' + sub + '</p></button>';
     let h = '<div class="grid grid-cols-2 gap-3">' +
       act('report', '📊', '損益報表', '月報／年報、各事業體') + act('closed', '✅', '已結案案件', '查看最終毛利') +
       act('contacts', '👥', '往來對象', '家屬、廠商、員工') + act('invoices', '🧾', '憑證清單', '發票與收據照片') +
       act('proj', '➕', '新增案件', '建立新的禮儀案件') + act('transfer', '🔁', '內部轉帳', '帳戶之間調撥資金') +
-      act('claim', '📝', '員工請款', '逐項請款、核准、撥款') + act('contact', '👤', '新增往來對象', '家屬、廠商、員工') + '</div>';
+      act('claim', '📝', '員工請款', '逐項請款、核准、撥款') + act('contact', '👤', '新增往來對象', '家屬、廠商、員工') +
+      act('accounts', '🏦', '帳戶管理', '新增、改名、停用帳戶') + act('categories', '🏷️', '科目管理', '新增、改名、停用科目') +
+      act('staffacc', '🔑', '員工帳號', '設定每位員工的登入密碼') + '</div>';
 
     const claims = S.claims.filter(c => inFilter(normEntity(pick(c, F.clEntity))));
     h += '<h2 class="mb-2 mt-5 text-sm font-semibold text-slate-500">員工請款單</h2>';
@@ -1419,10 +1451,10 @@
       h += '<div class="card !p-0 divide-y divide-slate-100">';
       S.transfers.slice(0, 10).forEach(t => {
         const a = S.accMap[String(pick(t, F.trFrom))], b = S.accMap[String(pick(t, F.trTo))], fee = num(pick(t, F.trFee));
-        h += '<div class="flex items-center justify-between gap-3 px-4 py-3"><div class="min-w-0"><p class="truncate text-sm font-medium">' +
+        h += '<button class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left active:bg-slate-50" data-tf="' + esc(pick(t, F.trId)) + '"><div class="min-w-0"><p class="truncate text-sm font-medium">' +
           esc(a ? pick(a, F.accountName) : pick(t, F.trFrom)) + ' → ' + esc(b ? pick(b, F.accountName) : pick(t, F.trTo)) + '</p>' +
           '<p class="truncate text-xs text-slate-500">' + esc(String(pick(t, F.trDate)).slice(0, 10)) + (pick(t, F.trNote) ? '・' + esc(pick(t, F.trNote)) : '') + (fee ? '・手續費 ' + fmt(fee) : '') + '</p></div>' +
-          '<p class="shrink-0 font-semibold">' + money(num(pick(t, F.trAmount))) + '</p></div>';
+          '<p class="shrink-0 font-semibold">' + money(num(pick(t, F.trAmount))) + '</p></button>';
       });
       h += '</div>';
     }
@@ -1430,12 +1462,13 @@
 
     const acts = {
       report: () => { RP.mode = 'month'; RP.ym = ym0(); setTab('report'); },
-      contacts: () => setTab('contacts'), invoices: () => setTab('invoices'),
+      contacts: () => setTab('contacts'), invoices: () => setTab('invoices'), accounts: () => setTab('accounts'), categories: () => setTab('categories'), staffacc: () => setTab('staffacc'),
       closed: () => { PF = 'closed'; setSeg('#pFilter', 'closed'); setTab('proj'); renderProjects(); },
       proj: openProjectForm, transfer: openTransferForm, claim: openClaimForm, contact: openContactForm
     };
     $$('#moreBody [data-act]').forEach(b => b.onclick = acts[b.dataset.act]);
     $$('#moreBody [data-cl]').forEach(b => b.onclick = () => claimButton(b));
+    $$('#moreBody [data-tf]').forEach(b => b.onclick = () => openTransferEdit(b.dataset.tf));
   }
 
   /* ==========================================================
@@ -1607,6 +1640,7 @@
       kv('憑證', inv ? esc(pick(inv, F.invNo) || '（無號碼）') + (pick(inv, F.invImg) ? ' <a class="underline" target="_blank" rel="noopener" href="' + esc(pick(inv, F.invImg)) + '">📷 照片</a>' : '') : '') +
       kv('請款單', esc(claim)) + kv('建檔人', esc(pick(t, F.txBy))) + '</div>';
     if (claim) h += '<p class="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">這筆屬於請款單 ' + esc(claim) + '，不能在這裡修改或刪除。請到「更多 > 員工請款」處理。</p>';
+    else if (S.role === 'staff' && !staffCanTouch(t)) h += '<p class="mt-3 rounded-xl bg-slate-50 p-3 text-xs text-slate-500">只能修改自己記的、最近 3 天內的帳；其他請洽管理層。</p>';
     else {
       h += '<div class="mt-4 grid grid-cols-2 gap-2"><button class="btn-sm" id="txEdit">✏️ 編輯</button><button class="btn-ghost !text-rose-700" id="txDel">🗑 刪除</button></div>';
       if (!inv) h += '<button class="btn-ghost mt-2 w-full" id="txAtt">🧾 補上憑證</button>';
@@ -1651,8 +1685,8 @@
     fillSelect($('#etCat'), cats.map(c => ({ v: pick(c, F.catId), l: pick(c, F.catName) })), '請選擇');
     let accts = S.accounts.filter(a => isActive(a) && inEntity(accountEntity(a), ent)); if (!accts.length) accts = S.accounts;
     fillSelect($('#etAcc'), accts.map(a => ({ v: pick(a, F.accountId), l: pick(a, F.accountName) })), null);
-    fillSelect($('#etStatus'), (ty === 'income' ? [V.received, V.unreceived] : [V.paid, V.unpaid]).map(s => ({ v: s, l: s })), null);
-    if (init) { $('#etProject').value = ent === 'shop' ? CONFIG.shopProjectId : init.project; $('#etCat').value = init.category; $('#etAcc').value = init.account; $('#etStatus').value = init.status; }
+    if ($('#etStatus')) fillSelect($('#etStatus'), (ty === 'income' ? [V.received, V.unreceived] : [V.paid, V.unpaid]).map(s => ({ v: s, l: s })), null);
+    if (init) { $('#etProject').value = ent === 'shop' ? CONFIG.shopProjectId : init.project; $('#etCat').value = init.category; $('#etAcc').value = init.account; if ($('#etStatus')) $('#etStatus').value = init.status; }
   }
 
   function openTxEdit(id) {
@@ -1666,7 +1700,7 @@
       '<div class="grid grid-cols-2 gap-3">' + fi('etEnt', '事業體', selHtml('etEnt', CONFIG.entities.map(e => ({ v: e.key, l: e.label })))) +
         fi('etType', '收支類型', selHtml('etType', [{ v: 'income', l: '收入' }, { v: 'expense', l: '支出' }]))+ '</div>' +
       fi('etProject', '關聯案件', selHtml('etProject', [])) + fi('etCat', '會計科目', selHtml('etCat', [])) + fi('etAcc', '資金帳戶', selHtml('etAcc', [])) +
-      fi('etStatus', '款項狀態', selHtml('etStatus', [])) +
+      (S.role === 'staff' ? '' : fi('etStatus', '款項狀態', selHtml('etStatus', []))) +
       fi('etContact', '往來對象', selHtml('etContact', S.contacts.filter(isActive).map(c => ({ v: pick(c, F.contactId), l: pick(c, F.contactName) })), '（不指定）')) +
       fi('etTaxType', '課稅別', selHtml('etTaxType', CONFIG.taxTypes.map(x => ({ v: x.value, l: x.label })))) +
       fi('etNet', '<span id="etNetLbl">未稅金額</span>', inp('etNet', 'number', 'inputmode="decimal" min="0" step="any"')) +
@@ -1682,7 +1716,7 @@
       d[T.id] = id; d[T.date] = $('#etDate').value; d[T.entity] = entValue($('#etEnt').value); d[T.type] = tyv === 'income' ? V.income : V.expense;
       d[T.project] = $('#etProject').value; d[T.category] = $('#etCat').value; d[T.account] = $('#etAcc').value; d[T.contact] = $('#etContact').value;
       d[T.net] = num($('#etNet').value); d[T.taxType] = $('#etTaxType').value; d[T.taxAmount] = etRate() === 0 ? 0 : num($('#etTax').value);
-      d[T.amount] = amount; d[T.payStatus] = $('#etStatus').value; d[T.memo] = $('#etMemo').value.trim();
+      d[T.amount] = amount; d[T.payStatus] = $('#etStatus') ? $('#etStatus').value : (tyv === 'income' ? V.received : V.paid); d[T.memo] = $('#etMemo').value.trim();
       await apiPost('updateTransaction', d);
       closeSheet(); toast('✓ 明細已更新，餘額與報表已重新計算'); await loadData(true);
     });
@@ -1819,31 +1853,338 @@
   /* ==========================================================
    * 設定面板
    * ========================================================== */
+  /* ==========================================================
+   * 角色：管理層／員工
+   * ========================================================== */
+  const STAFF_TABS = ['add', 'logs', 'more'];
+
+  // 套用角色：員工只看得到「記帳、我的記錄、請款」
+  function applyRole() {
+    const staff = S.role === 'staff';
+    $$('[data-admin]').forEach(el => el.classList.toggle('hidden', staff));
+    $('#entityBar').classList.toggle('hidden', staff);
+    $('#fPayWrap').classList.toggle('hidden', staff);
+    $('#lFilter').classList.toggle('hidden', staff);
+    $('#navGrid').classList.toggle('grid-cols-5', !staff);
+    $('#navGrid').classList.toggle('grid-cols-3', staff);
+    $('#navMoreLbl').textContent = staff ? '請款' : '更多';
+    $('#navMoreIcon').textContent = staff ? '📝' : '⋯';
+    $('#navLogsLbl').textContent = staff ? '我的記錄' : '明細';
+    if (staff) {
+      S.entity = 'all';
+      if (!LG.staffInit) { LG.ym = ''; LG.staffInit = true; }
+      if (!STAFF_TABS.includes(S.tab)) setTab('add');
+    }
+  }
+
+  // 收到後端資料：依密碼判斷的角色存起來並重畫
+  function acceptData(d) {
+    S.me = (d && d.me) || { role: 'admin' };
+    S.role = S.me.role || 'admin';
+    S.data = d; S.lastLoad = Date.now();
+    applyRole(); derive(); renderAll();
+    return true;
+  }
+
+  // 員工只能改「自己記的、最近 3 天內」的帳（後端也會檢查）
+  function staffCanTouch(t) {
+    if (!S.me || String(pick(t, F.txBy)) !== S.me.name) return false;
+    const m = String(pick(t, F.txId)).match(/^TX-(\d{8})-/); if (!m) return false;
+    const c = new Date(Date.now() - 3 * 86400000);
+    return m[1] >= c.getFullYear() + String(c.getMonth() + 1).padStart(2, '0') + String(c.getDate()).padStart(2, '0');
+  }
+
+  // 員工：更改我的密碼
+  function openMyPassword() {
+    const html =
+      fi('mpNew', '新密碼（至少 6 個字元）', inp('mpNew', 'password', 'autocomplete="new-password"')) +
+      fi('mpNew2', '再輸入一次', inp('mpNew2', 'password', 'autocomplete="new-password"')) +
+      '<p class="text-xs text-slate-400">改好後，這支手機會自動使用新密碼；其他手機要用新密碼重新登入。請不要把密碼告訴別人。</p>';
+    openForm('更改我的密碼', html, '儲存新密碼', async () => {
+      const pw = $('#mpNew').value;
+      if (pw.length < 6) throw new Error('密碼至少要 6 個字元');
+      if (pw !== pw.trim()) throw new Error('密碼前後不能有空白');
+      if (pw !== $('#mpNew2').value) throw new Error('兩次輸入的密碼不一樣');
+      await apiPost('changeMyPassword', { password: pw });
+      S.token = pw; lsSet(LS.token, pw);
+      closeSheet(); toast('✓ 密碼已更新');
+    });
+  }
+
+  /* ==========================================================
+   * 員工帳號（管理層）：替每位員工設定個人密碼
+   * ========================================================== */
+  function genPassword() {
+    const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';   // 去掉容易看錯的 i l o 0 1 O I
+    let out = '';
+    for (let i = 0; i < 8; i++) {
+      const r = (typeof crypto !== 'undefined' && crypto.getRandomValues) ? crypto.getRandomValues(new Uint32Array(1))[0] : Math.floor(Math.random() * 4294967296);
+      out += chars[r % chars.length];
+    }
+    return out;
+  }
+
+  function renderStaffAcc() {
+    const el = $('#staffAccList'); if (!el) return;
+    if (!S.data) { el.innerHTML = '<div class="py-10 text-center">' + spinner() + '</div>'; return; }
+    if (!S.staffLogins.length) { el.innerHTML = '<p class="px-4 py-10 text-center text-sm text-slate-500">還沒有「內部員工」。請先到「更多 > 新增往來對象」新增員工，身分角色選「內部員工」。</p>'; return; }
+    el.innerHTML = S.staffLogins.map(x =>
+      '<button class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left active:bg-slate-50" data-staff="' + esc(x.contact_id) + '">' +
+      '<div class="min-w-0"><p class="truncate font-medium">' + esc(x.name) + '</p><p class="truncate text-xs text-slate-500">' + esc(x.contact_id) + '</p></div>' +
+      '<span class="badge shrink-0 ' + (x.has_password ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600') + '">' +
+      (x.has_password ? '已設定' + (x.updated ? '・' + esc(x.updated) : '') : '未設定（無法登入）') + '</span></button>').join('');
+    $$('#staffAccList [data-staff]').forEach(b => b.onclick = () => openStaffPw(b.dataset.staff));
+  }
+
+  function openStaffPw(id) {
+    const x = S.staffLogins.find(v => String(v.contact_id) === id); if (!x) return;
+    const html =
+      '<p class="text-sm text-slate-600">' + (x.has_password ? '重設後，<b>' + esc(x.name) + '</b> 原本的密碼會立刻失效。' : '設定後，<b>' + esc(x.name) + '</b> 就能用這組密碼登入。') + '</p>' +
+      fi('spPw', '新密碼（至少 6 個字元，每位員工要不一樣）', inp('spPw', 'text', 'autocomplete="off" autocapitalize="off"')) +
+      '<button type="button" id="spGen" class="btn-ghost w-full">🎲 產生隨機密碼</button>' +
+      '<p class="text-xs text-slate-400">儲存後系統只保留加密後的值，之後<b>不會再顯示</b>這組密碼，忘記了只能重設。請當場告訴員工。</p>' +
+      (x.has_password ? '<button type="button" id="spRemove" class="btn-ghost w-full !text-rose-700">🚫 停用這位員工的登入（離職時用）</button>' : '');
+    openForm((x.has_password ? '重設密碼：' : '設定密碼：') + x.name, html, '儲存密碼', async () => {
+      const pw = $('#spPw').value;
+      if (pw.length < 6) throw new Error('密碼至少要 6 個字元');
+      if (pw !== pw.trim()) throw new Error('密碼前後不能有空白');
+      await apiPost('setStaffPassword', { contact_id: id, password: pw });
+      openSheet('已設定', '<div class="space-y-3 text-center"><p class="text-sm text-slate-600">請把這組密碼交給 <b>' + esc(x.name) + '</b>：</p>' +
+        '<p class="select-all rounded-xl bg-slate-100 py-4 text-2xl font-bold tracking-wider">' + esc(pw) + '</p>' +
+        '<p class="text-xs text-slate-500">關掉這個視窗後，系統不會再顯示這組密碼。員工登入後也可以自己在 ⚙ 設定裡更改。</p></div>');
+      await loadData(true);
+    });
+    $('#spGen').onclick = () => { $('#spPw').value = genPassword(); };
+    if ($('#spRemove')) $('#spRemove').onclick = async () => {
+      if (!confirm('確定停用 ' + x.name + ' 的登入？\n他的手機會立刻無法使用，之後可以再重新設定密碼。')) return;
+      const b = $('#spRemove'); b.disabled = true; b.innerHTML = spinner();
+      try { await apiPost('removeStaffPassword', { contact_id: id }); closeSheet(); toast('✓ 已停用 ' + x.name + ' 的登入'); await loadData(true); }
+      catch (e) { if (e.code === 401) return doLogout('密碼已失效或錯誤，請重新登入'); toast(e.message, 5000); b.disabled = false; b.textContent = '🚫 停用這位員工的登入（離職時用）'; }
+    };
+  }
+
+  // 員工的「請款」頁：新增請款、看自己的請款單
+  function renderStaffClaims(el) {
+    let h = '<button data-act="claim" class="btn">＋ 新增請款</button><p class="mt-1 text-center text-xs text-slate-500">代墊紅包、規費、便當等，可一次請多個品項</p>';
+    h += '<h2 class="mb-2 mt-5 text-sm font-semibold text-slate-500">我的請款單</h2>';
+    if (!S.claims.length) h += '<div class="card text-center text-sm text-slate-500">還沒有請款單</div>';
+    else {
+      h += '<div class="space-y-3">';
+      S.claims.forEach(c => {
+        const id = String(pick(c, F.clId)), st = String(pick(c, F.clStatus)) || CS.pending, n = claimItems(id).length;
+        h += '<div class="card"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="truncate font-semibold">' + esc(id) + '</p>' +
+          '<p class="truncate text-xs text-slate-500">' + esc(String(pick(c, F.clDate)).slice(0, 10)) + '・' + n + ' 項</p></div>' +
+          '<div class="text-right"><p class="font-bold">' + money(num(pick(c, F.clAmount))) + '</p>' + claimBadge(st) + '</div></div>' +
+          '<div class="mt-3"><button class="btn-ghost w-full" data-cl="detail" data-id="' + esc(id) + '">查看明細</button></div></div>';
+      });
+      h += '</div>';
+    }
+    el.innerHTML = h;
+    $$('#moreBody [data-act]').forEach(b => b.onclick = openClaimForm);
+    $$('#moreBody [data-cl]').forEach(b => b.onclick = () => claimButton(b));
+  }
+
+  /* ==========================================================
+   * 帳戶管理（管理層）
+   * ========================================================== */
+  const ACC_TYPES = ['銀行存款', '現金/零用金'];
+  const accEntOptions = () => CONFIG.entities.map(e => ({ v: e.value, l: e.label })).concat([{ v: '共用', l: '共用（兩個事業體都可用）' }]);
+  const entKeyToAccVal = k => k === 'both' || !k ? '共用' : entValue(k);
+
+  function renderAccountsMgr() {
+    const el = $('#accountList'); if (!el) return;
+    if (!S.data) { el.innerHTML = '<div class="py-10 text-center">' + spinner() + '</div>'; return; }
+    const list = S.accounts.slice().sort((a, b) => (isActive(b) - isActive(a)) || String(pick(a, F.accountId)).localeCompare(String(pick(b, F.accountId))));
+    if (!list.length) { el.innerHTML = '<p class="py-10 text-center text-sm text-slate-500">還沒有帳戶</p>'; return; }
+    el.innerHTML = list.map(a => {
+      const id = String(pick(a, F.accountId)), bal = num(pick(a, F.balance)), act = isActive(a), e = accountEntity(a);
+      return '<button class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left active:bg-slate-50' + (act ? '' : ' opacity-60') + '" data-acc="' + esc(id) + '">' +
+        '<div class="min-w-0"><p class="truncate font-medium">' + accountIcon(a) + ' ' + esc(pick(a, F.accountName)) + (act ? '' : ' <span class="badge bg-slate-200 text-slate-600">已停用</span>') + '</p>' +
+        '<p class="truncate text-xs text-slate-500">' + esc(id) + '・' + esc(e && e !== 'both' ? entLabel(e) : '共用') + '・' + esc(pick(a, F.accountType)) + '</p></div>' +
+        '<p class="shrink-0 font-semibold ' + (bal < 0 ? 'text-rose-600' : '') + '">' + money(bal) + '</p></button>';
+    }).join('');
+    $$('#accountList [data-acc]').forEach(b => b.onclick = () => openAccountEdit(b.dataset.acc));
+  }
+
+  function openAccountForm() {
+    const html =
+      fi('anName', '帳戶名稱', inp('anName', 'text', 'placeholder="例如：金香鋪新開銀行"')) +
+      fi('anType', '帳戶類型', selHtml('anType', ACC_TYPES.map(t => ({ v: t, l: t })))) +
+      fi('anEnt', '歸屬事業體', selHtml('anEnt', accEntOptions())) +
+      fi('anInit', '期初開帳餘額', inp('anInit', 'number', 'inputmode="decimal" step="any" placeholder="0"')) +
+      '<p class="text-xs text-slate-400">開帳餘額＝開始使用系統那天，這個帳戶裡實際有多少錢。「現金／零用金」類型的帳戶，員工登入時也會看到並可選用；銀行存款員工看不到。</p>';
+    openForm('新增帳戶', html, '建立帳戶', async () => {
+      if (!val('anName')) throw new Error('請輸入帳戶名稱');
+      const d = { account_name: val('anName'), account_type: $('#anType').value, initial_balance: num(val('anInit')) };
+      d[W.acc.entity] = $('#anEnt').value;
+      const res = await apiPost('addAccount', d);
+      closeSheet(); toast('✓ 已建立帳戶 ' + res.id); await loadData(true);
+    });
+    $('#anEnt').value = S.entity === 'shop' ? entValue('shop') : entValue('life');
+  }
+
+  function openAccountEdit(id) {
+    const a = S.accMap[id]; if (!a) return;
+    const bal = num(pick(a, F.balance)), e = accountEntity(a), initOld = num(pick(a, F.accountInit));
+    const html =
+      '<div class="rounded-xl bg-slate-50 p-3 text-sm"><p class="text-xs text-slate-500">' + esc(id) + '</p><p>目前餘額 <b>' + money(bal) + '</b></p></div>' +
+      fi('aeName', '帳戶名稱', inp('aeName', 'text')) +
+      fi('aeType', '帳戶類型', selHtml('aeType', ACC_TYPES.map(t => ({ v: t, l: t })))) +
+      fi('aeEnt', '歸屬事業體（已有交易的帳戶不能改）', selHtml('aeEnt', accEntOptions())) +
+      fi('aeInit', '期初開帳餘額', inp('aeInit', 'number', 'inputmode="decimal" step="any"')) +
+      '<p class="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">⚠️ 修改開帳餘額，會直接改變這個帳戶的「目前餘額」與所有報表。若只是跟銀行對帳有差，請先到「明細」查是否漏記或重複。</p>' +
+      fi('aeActive', '狀態', selHtml('aeActive', [{ v: 'TRUE', l: '啟用' }, { v: 'FALSE', l: '停用（不再出現在選單；餘額必須是 0）' }]));
+    openForm('編輯帳戶', html, '儲存變更', async () => {
+      const d = { account_id: id }, ch = [];
+      if (val('aeName') !== String(pick(a, F.accountName))) { d.account_name = val('aeName'); ch.push(1); }
+      if ($('#aeType').value !== String(pick(a, F.accountType))) { d.account_type = $('#aeType').value; ch.push(1); }
+      if (normEntity($('#aeEnt').value) !== (e || 'both')) { d[W.acc.entity] = $('#aeEnt').value; ch.push(1); }
+      if (val('aeInit') !== '' && num(val('aeInit')) !== initOld) {
+        const nv = num(val('aeInit'));
+        if (!confirm('確定修改開帳餘額？\n\n開帳餘額：' + money(initOld) + ' → ' + money(nv) + '\n這個帳戶的目前餘額會從 ' + money(bal) + ' 變成 ' + money(bal + nv - initOld) + '。\n（修改前後會記在 Audit_Log）')) throw new Error('已取消');
+        d.initial_balance = nv; d.confirm_balance = true; ch.push(1);
+      }
+      if (($('#aeActive').value === 'TRUE') !== isActive(a)) { d.is_active = $('#aeActive').value === 'TRUE'; ch.push(1); }
+      if (!ch.length) throw new Error('沒有任何變更');
+      const res = await apiPost('updateAccount', d);
+      closeSheet(); toast('✓ 帳戶已更新' + (d.initial_balance !== undefined ? '（餘額 ' + money(res.balance_before) + ' → ' + money(res.balance_after) + '）' : ''), 4000); await loadData(true);
+    });
+    $('#aeName').value = String(pick(a, F.accountName)); $('#aeType').value = String(pick(a, F.accountType)) || ACC_TYPES[0];
+    $('#aeEnt').value = entKeyToAccVal(e); $('#aeInit').value = initOld; $('#aeActive').value = isActive(a) ? 'TRUE' : 'FALSE';
+  }
+
+  /* ==========================================================
+   * 科目管理（管理層）
+   * ========================================================== */
+  const CAT_TYPES = ['收入', '營業成本', '營業費用', '代收代付'];
+  const catEntOptions = () => CONFIG.entities.map(e => ({ v: e.value, l: e.label })).concat([{ v: '通用', l: '通用（兩個事業體都可用）' }]);
+  const KM = { type: 'all', q: '' };
+  const catUsage = id => S.allTx.filter(t => String(pick(t, F.txCategory)) === id).length;
+
+  function renderCategoriesMgr() {
+    const el = $('#categoryList'); if (!el) return;
+    if (!S.data) { el.innerHTML = '<div class="py-10 text-center">' + spinner() + '</div>'; return; }
+    const q = low(KM.q);
+    const list = S.categories.filter(c => KM.type === 'all' || String(pick(c, F.catType)) === KM.type).filter(c => !q || low(pick(c, F.catName) + ' ' + pick(c, F.catId)).includes(q));
+    if (!list.length) { el.innerHTML = '<p class="py-10 text-center text-sm text-slate-500">沒有符合的科目</p>'; return; }
+    const types = CAT_TYPES.concat(list.map(c => String(pick(c, F.catType))).filter(t => t && !CAT_TYPES.includes(t)));
+    let h = '';
+    Array.from(new Set(types)).forEach(tp => {
+      const rows = list.filter(c => String(pick(c, F.catType)) === tp); if (!rows.length) return;
+      h += '<div class="bg-slate-50 px-4 py-1.5 text-xs font-semibold text-slate-500">' + esc(tp) + '</div>';
+      rows.sort((a, b) => (isActive(b) - isActive(a)) || String(pick(a, F.catId)).localeCompare(String(pick(b, F.catId)))).forEach(c => {
+        const id = String(pick(c, F.catId)), act = isActive(c), e = categoryEntity(c), n = catUsage(id);
+        h += '<button class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left active:bg-slate-50' + (act ? '' : ' opacity-60') + '" data-cat="' + esc(id) + '">' +
+          '<div class="min-w-0"><p class="truncate font-medium">' + esc(pick(c, F.catName)) + (act ? '' : ' <span class="badge bg-slate-200 text-slate-600">已停用</span>') + '</p>' +
+          '<p class="truncate text-xs text-slate-500">' + esc(id) + '・' + esc(e && e !== 'both' ? entLabel(e) : '通用') + '</p></div>' +
+          '<span class="shrink-0 text-xs text-slate-500">' + (n ? n + ' 筆明細' : '未使用') + '</span></button>';
+      });
+    });
+    el.innerHTML = h;
+    $$('#categoryList [data-cat]').forEach(b => b.onclick = () => openCategoryEdit(b.dataset.cat));
+  }
+
+  function openCategoryForm() {
+    const html =
+      fi('knName', '科目名稱', inp('knName', 'text', 'placeholder="例如：殯葬用品耗材"')) +
+      fi('knType', '類別屬性', selHtml('knType', CAT_TYPES.map(t => ({ v: t, l: t })))) +
+      fi('knEnt', '適用事業體', selHtml('knEnt', catEntOptions())) +
+      '<div class="rounded-xl bg-slate-50 p-3 text-xs text-slate-600"><p><b>收入</b>：記收入時選用</p><p><b>營業成本</b>：直接成本，損益表扣在「毛利」之前</p><p><b>營業費用</b>：管銷費用，扣在「毛利」之後</p><p><b>代收代付</b>：代墊款，不算損益</p>' +
+      '<p class="mt-1 text-amber-800">⚠️ 科目一旦有明細使用，類別屬性就不能再改。</p></div>';
+    openForm('新增科目', html, '建立科目', async () => {
+      if (!val('knName')) throw new Error('請輸入科目名稱');
+      const d = { category_name: val('knName'), type: $('#knType').value }; d[W.acc.entity] = $('#knEnt').value;
+      const res = await apiPost('addCategory', d);
+      closeSheet(); toast('✓ 已建立科目 ' + res.id); await loadData(true);
+    });
+    $('#knEnt').value = S.entity === 'shop' ? entValue('shop') : entValue('life');
+  }
+
+  function openCategoryEdit(id) {
+    const c = S.catMap[id]; if (!c) return;
+    const used = catUsage(id), e = categoryEntity(c), curEnt = e && e !== 'both' ? entValue(e) : '通用';
+    const entOpts = used ? catEntOptions().filter(o => o.v === curEnt || o.v === '通用') : catEntOptions();
+    const html =
+      '<div class="rounded-xl bg-slate-50 p-3 text-sm"><p class="text-xs text-slate-500">' + esc(id) + '</p><p>' + (used ? '已被 <b>' + used + '</b> 筆明細使用' : '尚未被任何明細使用') + '</p></div>' +
+      fi('keName', '科目名稱', inp('keName', 'text')) +
+      fi('keType', used ? '類別屬性（已有明細使用，不能更改）' : '類別屬性', selHtml('keType', CAT_TYPES.map(t => ({ v: t, l: t })))) +
+      fi('keEnt', used ? '適用事業體（已有明細使用，只能放寬成「通用」）' : '適用事業體', selHtml('keEnt', entOpts)) +
+      fi('keActive', '狀態', selHtml('keActive', [{ v: 'TRUE', l: '啟用' }, { v: 'FALSE', l: '停用（不再出現在記帳選單，歷史資料不受影響）' }]));
+    openForm('編輯科目', html, '儲存變更', async () => {
+      const d = { category_id: id }, ch = [];
+      if (val('keName') !== String(pick(c, F.catName))) { d.category_name = val('keName'); ch.push(1); }
+      if ($('#keType').value !== String(pick(c, F.catType))) { d.type = $('#keType').value; ch.push(1); }
+      if ($('#keEnt').value !== curEnt) { d[W.acc.entity] = $('#keEnt').value; ch.push(1); }
+      if (($('#keActive').value === 'TRUE') !== isActive(c)) { d.is_active = $('#keActive').value === 'TRUE'; ch.push(1); }
+      if (!ch.length) throw new Error('沒有任何變更');
+      await apiPost('updateCategory', d);
+      closeSheet(); toast('✓ 科目已更新'); await loadData(true);
+    });
+    $('#keName').value = String(pick(c, F.catName)); $('#keType').value = String(pick(c, F.catType)) || CAT_TYPES[0];
+    $('#keEnt').value = curEnt; $('#keActive').value = isActive(c) ? 'TRUE' : 'FALSE';
+    $('#keType').disabled = !!used;
+  }
+
+  /* ---------- 轉帳修改／刪除 ---------- */
+  function openTransferEdit(id) {
+    const t = S.transfers.find(x => String(pick(x, F.trId)) === id); if (!t) return;
+    const opts = accountOpts();
+    const html =
+      '<p class="text-xs text-slate-500">' + esc(id) + '</p>' +
+      fi('teDate', '轉帳日期', inp('teDate', 'date')) +
+      fi('teFrom', '轉出帳戶', selHtml('teFrom', opts, '請選擇')) + fi('teTo', '轉入帳戶', selHtml('teTo', opts, '請選擇')) +
+      '<div class="grid grid-cols-2 gap-3">' + fi('teAmount', '轉帳金額', inp('teAmount', 'number', 'inputmode="decimal" min="0" step="any"')) + fi('teFee', '跨行手續費', inp('teFee', 'number', 'inputmode="decimal" min="0" step="any"')) + '</div>' +
+      fi('teNote', '轉帳原因', inp('teNote', 'text')) +
+      '<button type="button" id="tfDel" class="btn-ghost w-full !text-rose-700">🗑 刪除這筆轉帳</button>';
+    openForm('編輯轉帳', html, '儲存變更', async () => {
+      const T = W.tr, amount = num(val('teAmount'));
+      if (!$('#teFrom').value || !$('#teTo').value) throw new Error('請選擇轉出與轉入帳戶');
+      if ($('#teFrom').value === $('#teTo').value) throw new Error('轉出與轉入帳戶不可相同');
+      if (!(amount > 0)) throw new Error('請輸入轉帳金額');
+      const d = { transfer_id: id }; d[T.date] = val('teDate') || todayStr(); d[T.from] = $('#teFrom').value; d[T.to] = $('#teTo').value;
+      d[T.amount] = amount; d[T.fee] = num(val('teFee')); d[T.note] = val('teNote');
+      await apiPost('updateTransfer', d);
+      closeSheet(); toast('✓ 轉帳已更新，餘額已重新計算'); await loadData(true);
+    });
+    $('#teDate').value = String(pick(t, F.trDate)).slice(0, 10); $('#teFrom').value = String(pick(t, F.trFrom)); $('#teTo').value = String(pick(t, F.trTo));
+    $('#teAmount').value = num(pick(t, F.trAmount)); $('#teFee').value = num(pick(t, F.trFee)) || ''; $('#teNote').value = String(pick(t, F.trNote));
+    $('#tfDel').onclick = async () => {
+      if (!confirm('確定刪除這筆轉帳（' + id + '・' + money(num(pick(t, F.trAmount))) + '）？\n兩個帳戶的餘額會還原；刪除前的內容會留在 Audit_Log。')) return;
+      const b = $('#tfDel'); b.disabled = true; b.innerHTML = spinner();
+      try { await apiPost('deleteTransfer', { transfer_id: id }); closeSheet(); toast('✓ 已刪除轉帳'); await loadData(true); }
+      catch (e) { if (e.code === 401) return doLogout('密碼已失效或錯誤，請重新登入'); toast(e.message, 5000); b.disabled = false; b.textContent = '🗑 刪除這筆轉帳'; }
+    };
+  }
+
   function openSettings() {
+    const staff = S.role === 'staff';
     const keys = rows => rows && rows[0] ? Object.keys(rows[0]).join(', ') : '（無資料列）';
     const d = S.data || {};
     const txKeys = d.transactions && d.transactions[0] ? Object.keys(d.transactions[0]) : null;
     const missing = txKeys ? Object.keys(W.tx).map(k => W.tx[k]).filter(c => !txKeys.includes(c)) : null;
     const h = '<div class="space-y-4 text-sm">' +
-      '<div class="rounded-xl bg-slate-50 p-3"><p class="text-xs text-slate-500">已連線的後端</p><p class="break-all text-xs">' + esc(S.url) + '</p></div>' +
-      '<div><label class="lbl" for="setBy">建檔人名稱（寫入每筆明細的 created_by）</label><div class="flex gap-2">' +
-        '<input id="setBy" class="inp" value="' + esc(createdBy()) + '"><button id="setBySave" class="btn-sm shrink-0">儲存</button></div></div>' +
+      '<div class="rounded-xl bg-slate-50 p-3"><p class="text-xs text-slate-500">' + (staff ? '登入身分' : '登入身分：管理層') + '</p>' +
+      (staff ? '<p class="text-base font-semibold">' + esc(S.me ? S.me.name : '') + ' <span class="text-xs font-normal text-slate-500">（員工）</span></p><button id="btnPw" class="btn-ghost mt-2">🔑 更改我的密碼</button>' : '') +
+      '<p class="mt-2 text-xs text-slate-500">已連線的後端</p><p class="break-all text-xs">' + esc(S.url) + '</p></div>' +
+      (staff ? '' : '<div><label class="lbl" for="setBy">建檔人名稱（寫入每筆明細的 created_by）</label><div class="flex gap-2">' +
+        '<input id="setBy" class="inp" value="' + esc(createdBy()) + '"><button id="setBySave" class="btn-sm shrink-0">儲存</button></div></div>') +
       (isStandalone ? '' : inAppBrowser
         ? '<div class="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">你目前在 LINE／Facebook 等 App 內建瀏覽器，無法加入主畫面。請點右上角選單，選「以預設瀏覽器開啟」或「用 Chrome 開啟」，再安裝。</div>'
         : deferredInstall ? '<button id="btnInstall" class="btn !bg-amber-500 !text-slate-900">📲 安裝到主畫面</button>'
         : '<div class="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">安裝方式：Chrome 右上角 ⋮ 選單 →「安裝應用程式」或「加到主畫面」。</div>') +
       '<button id="btnReload" class="btn !bg-slate-700">重新載入資料</button>' +
-      '<details class="rounded-xl bg-slate-50 p-3"><summary class="cursor-pointer font-medium">欄位對應診斷</summary>' +
+      (staff ? '' : '<details class="rounded-xl bg-slate-50 p-3"><summary class="cursor-pointer font-medium">欄位對應診斷</summary>' +
       '<div class="mt-2 space-y-2 break-all text-xs text-slate-600">' +
       '<p><b>Accounts：</b>' + esc(keys(d.accounts)) + '</p><p><b>Categories：</b>' + esc(keys(d.categories)) + '</p>' +
       '<p><b>Projects：</b>' + esc(keys(d.projects)) + '</p><p><b>Contacts：</b>' + esc(keys(d.contacts)) + '</p>' +
       '<p><b>Transactions：</b>' + esc(keys(d.transactions)) + '</p><p><b>Transfers：</b>' + esc(keys(d.transfers)) + '</p>' +
       '<p><b>Expense_Claims：</b>' + esc(keys(d.expense_claims)) + '</p>' +
       (missing ? '<p class="text-amber-700"><b>記帳時試算表缺少的欄位：</b>' + (missing.length ? esc(missing.join(', ')) : '無') + '</p>' : '') +
-      '<p><b>all_transactions：</b>' + (d.all_transactions ? '✓ 已提供' : '✗ 未提供（案件統計僅含最近 100 筆）') + '</p></div></details>' +
+      '<p><b>all_transactions：</b>' + (d.all_transactions ? '✓ 已提供' : '✗ 未提供（案件統計僅含最近 100 筆）') + '</p></div></details>') +
       '<button id="btnLogout" class="btn !bg-rose-600">登出並清除此裝置的密碼</button></div>';
     openSheet('設定', h);
-    $('#setBySave').onclick = () => { lsSet(LS.by, val('setBy') || CONFIG.defaultCreatedBy); toast('✓ 已儲存'); };
+    if ($('#setBySave')) $('#setBySave').onclick = () => { lsSet(LS.by, val('setBy') || CONFIG.defaultCreatedBy); toast('✓ 已儲存'); };
+    if ($('#btnPw')) $('#btnPw').onclick = openMyPassword;
     $('#btnReload').onclick = () => { closeSheet(); loadData(); };
     const bi = $('#btnInstall');
     if (bi) bi.onclick = async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; closeSheet(); };
@@ -1857,7 +2198,8 @@
    * 初始化
    * ========================================================== */
   function renderAll() {
-    renderDash(); renderProjects(); renderLogs(false); renderMore(); renderReport(); renderContacts(); renderInvoices();
+    if (S.role === 'staff') { renderLogs(false); renderMore(); if (S.tab === 'add' || !$('#fAccount').options.length) refreshFormOptions(); return; }
+    renderDash(); renderProjects(); renderLogs(false); renderMore(); renderReport(); renderContacts(); renderInvoices(); renderAccountsMgr(); renderCategoriesMgr(); renderStaffAcc();
     if (S.tab === 'add' || !$('#fAccount').options.length) refreshFormOptions();
   }
 
@@ -1915,6 +2257,10 @@
     $('#cSearch').addEventListener('input', e => { CT.q = e.target.value; renderContacts(); });
     bindSeg('#cRole', v => { CT.role = v; renderContacts(); });
     $('#cNew').addEventListener('click', openContactForm);
+    $('#aNew').addEventListener('click', openAccountForm);
+    $('#kNew').addEventListener('click', openCategoryForm);
+    $('#kSearch').addEventListener('input', e => { KM.q = e.target.value; renderCategoriesMgr(); });
+    bindSeg('#kType', v => { KM.type = v; renderCategoriesMgr(); });
     $('#iSearch').addEventListener('input', e => { IV.q = e.target.value; renderInvoices(); });
     bindSeg('#iDir', v => { IV.dir = v; renderInvoices(); });
     $$('[data-back]').forEach(b => b.addEventListener('click', () => setTab('more')));
