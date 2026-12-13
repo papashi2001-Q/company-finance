@@ -77,6 +77,17 @@
   </div>
 </section>
 
+<!-- ==================== 邀請連結：員工設定自己的密碼 ==================== -->
+<section id="inviteSec" class="hidden min-h-screen flex-col justify-center px-6 py-10 safe-t">
+  <div class="mx-auto w-full max-w-sm">
+    <div class="mb-6 text-center">
+      <img src="icon-192.png" alt="" class="mx-auto mb-3 h-16 w-16 rounded-2xl shadow">
+      <h1 class="text-xl font-bold">收支與案件管理</h1>
+    </div>
+    <div id="inviteBody" class="card space-y-4"></div>
+  </div>
+</section>
+
 <!-- ==================== 主程式 ==================== -->
 <div id="app" class="hidden">
   <header class="sticky top-0 z-30 bg-slate-900 text-white safe-t">
@@ -631,6 +642,7 @@
   function showLogin(msg) {
     $('#boot').classList.add('hidden');
     $('#app').classList.add('hidden');
+    $('#inviteSec').classList.add('hidden'); $('#inviteSec').classList.remove('flex');
     const l = $('#login'); l.classList.remove('hidden'); l.classList.add('flex');
     $('#inUrl').value = lsGet(LS.url) || '';
     const err = $('#loginErr');
@@ -639,6 +651,7 @@
   function showApp() {
     $('#boot').classList.add('hidden');
     const l = $('#login'); l.classList.add('hidden'); l.classList.remove('flex');
+    $('#inviteSec').classList.add('hidden'); $('#inviteSec').classList.remove('flex');
     $('#app').classList.remove('hidden');
   }
   function doLogout(msg) {
@@ -1931,20 +1944,65 @@
     el.innerHTML = S.staffLogins.map(x =>
       '<button class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left active:bg-slate-50" data-staff="' + esc(x.contact_id) + '">' +
       '<div class="min-w-0"><p class="truncate font-medium">' + esc(x.name) + '</p><p class="truncate text-xs text-slate-500">' + esc(x.contact_id) + '</p></div>' +
-      '<span class="badge shrink-0 ' + (x.has_password ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600') + '">' +
-      (x.has_password ? '已設定' + (x.updated ? '・' + esc(x.updated) : '') : '未設定（無法登入）') + '</span></button>').join('');
+      '<span class="badge shrink-0 ' + (x.has_password ? 'bg-emerald-100 text-emerald-700' : x.invite_status === 'pending' ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-600') + '">' +
+      (x.has_password ? '已設定' + (x.invite_status === 'pending' ? '・邀請中' : '') : x.invite_status === 'pending' ? '已邀請・等待設定' : x.invite_status === 'expired' ? '邀請已過期' : '未設定（無法登入）') + '</span></button>').join('');
     $$('#staffAccList [data-staff]').forEach(b => b.onclick = () => openStaffPw(b.dataset.staff));
+  }
+
+  /* ---------- 邀請連結：管理層產生 ---------- */
+  function inviteLink(code) {
+    const base = ((window.location && window.location.href) || 'https://your-app.example/').split('#')[0];
+    return base + '#invite=' + code + '&api=' + encodeURIComponent(S.url);
+  }
+
+  function showInviteLink(name, link, expires) {
+    const canShare = typeof navigator !== 'undefined' && navigator.share;
+    openSheet('邀請連結', '<div class="space-y-3">' +
+      '<p class="text-sm text-slate-600">請把這條連結<b>只傳給 ' + esc(name) + ' 本人</b>。他點開後會自己設定密碼。</p>' +
+      '<p id="inviteUrl" class="select-all break-all rounded-xl bg-slate-100 p-3 text-xs">' + esc(link) + '</p>' +
+      '<div class="grid grid-cols-' + (canShare ? '2' : '1') + ' gap-2"><button id="invCopy" class="btn">📋 複製連結</button>' + (canShare ? '<button id="invShare" class="btn !bg-slate-700">📤 分享</button>' : '') + '</div>' +
+      '<ul class="list-disc space-y-1 pl-5 text-xs text-slate-500"><li>連結<b>只能使用一次</b>，到 <b>' + esc(expires) + '</b> 前有效，過期自動失效。</li>' +
+      '<li>關掉這個視窗後，系統不會再顯示這條連結；要再給，請重新產生（舊連結會作廢）。</li>' +
+      '<li>如果員工說連結打不開，可能已被別人先用掉，請重新產生並確認是本人收到。</li></ul></div>');
+    $('#invCopy').onclick = async () => {
+      try { await navigator.clipboard.writeText(link); toast('✓ 已複製連結'); }
+      catch (e) { toast('無法自動複製，請長按上方連結文字手動複製', 4000); }
+    };
+    if ($('#invShare')) $('#invShare').onclick = () => { try { navigator.share({ title: '登入邀請', text: name + '，請用這條連結設定你的登入密碼（只能用一次）：', url: link }); } catch (e) { /* 使用者取消 */ } };
   }
 
   function openStaffPw(id) {
     const x = S.staffLogins.find(v => String(v.contact_id) === id); if (!x) return;
-    const html =
-      '<p class="text-sm text-slate-600">' + (x.has_password ? '重設後，<b>' + esc(x.name) + '</b> 原本的密碼會立刻失效。' : '設定後，<b>' + esc(x.name) + '</b> 就能用這組密碼登入。') + '</p>' +
+    const pending = x.invite_status === 'pending', expired = x.invite_status === 'expired';
+    const html = '<div class="space-y-4">' +
+      '<div class="rounded-xl bg-slate-50 p-3 text-sm">目前狀態：' + (x.has_password ? '✅ 已設定密碼' : '⚪ 尚未設定密碼，無法登入') +
+      (pending ? '<br>📨 已發出邀請，<b>' + esc(x.invite_expires) + '</b> 前有效' : expired ? '<br>⌛ 上一個邀請已過期' : '') + '</div>' +
+      '<div><button id="spInvite" class="btn">🔗 ' + (x.has_password ? '產生邀請連結（讓他自己重設密碼）' : '產生邀請連結（建議）') + '</button>' +
+      '<p class="mt-1 text-xs text-slate-500">員工點連結後<b>自己設定密碼</b>，你不會知道他的密碼。連結只能用一次，48 小時內有效。</p></div>' +
+      (pending ? '<button id="spRevoke" class="btn-ghost w-full">撤銷這個邀請</button>' : '') +
+      '<details class="rounded-xl bg-slate-50 p-3"><summary class="cursor-pointer text-sm font-medium">改由我直接設定密碼</summary><div class="mt-3 space-y-3">' +
       fi('spPw', '新密碼（至少 6 個字元，每位員工要不一樣）', inp('spPw', 'text', 'autocomplete="off" autocapitalize="off"')) +
       '<button type="button" id="spGen" class="btn-ghost w-full">🎲 產生隨機密碼</button>' +
-      '<p class="text-xs text-slate-400">儲存後系統只保留加密後的值，之後<b>不會再顯示</b>這組密碼，忘記了只能重設。請當場告訴員工。</p>' +
-      (x.has_password ? '<button type="button" id="spRemove" class="btn-ghost w-full !text-rose-700">🚫 停用這位員工的登入（離職時用）</button>' : '');
-    openForm((x.has_password ? '重設密碼：' : '設定密碼：') + x.name, html, '儲存密碼', async () => {
+      '<p class="text-xs text-slate-400">儲存後系統只保留加密後的值，不會再顯示；請當場告訴員工。</p>' +
+      '<button type="button" id="spSave" class="btn">儲存密碼</button></div></details>' +
+      (x.has_password || pending ? '<button type="button" id="spRemove" class="btn-ghost w-full !text-rose-700">🚫 停用這位員工的登入（離職時用）</button>' : '') + '</div>';
+    openSheet(x.name + '・登入帳號', html);
+
+    const guard = async (btn, label, fn) => {
+      btn.disabled = true; const old = btn.innerHTML; btn.innerHTML = spinner('light') + ' 處理中…';
+      try { await fn(); }
+      catch (e) { if (e.code === 401) return doLogout('密碼已失效或錯誤，請重新登入'); toast(e.message, 5000); btn.disabled = false; btn.innerHTML = old; }
+    };
+    $('#spInvite').onclick = () => guard($('#spInvite'), '', async () => {
+      const r = await apiPost('createStaffInvite', { contact_id: id });
+      showInviteLink(x.name, inviteLink(r.code), r.expires_at);
+      await loadData(true);
+    });
+    if ($('#spRevoke')) $('#spRevoke').onclick = () => guard($('#spRevoke'), '', async () => {
+      await apiPost('revokeStaffInvite', { contact_id: id }); closeSheet(); toast('✓ 已撤銷邀請'); await loadData(true);
+    });
+    $('#spGen').onclick = () => { $('#spPw').value = genPassword(); };
+    $('#spSave').onclick = () => guard($('#spSave'), '', async () => {
       const pw = $('#spPw').value;
       if (pw.length < 6) throw new Error('密碼至少要 6 個字元');
       if (pw !== pw.trim()) throw new Error('密碼前後不能有空白');
@@ -1954,13 +2012,66 @@
         '<p class="text-xs text-slate-500">關掉這個視窗後，系統不會再顯示這組密碼。員工登入後也可以自己在 ⚙ 設定裡更改。</p></div>');
       await loadData(true);
     });
-    $('#spGen').onclick = () => { $('#spPw').value = genPassword(); };
-    if ($('#spRemove')) $('#spRemove').onclick = async () => {
-      if (!confirm('確定停用 ' + x.name + ' 的登入？\n他的手機會立刻無法使用，之後可以再重新設定密碼。')) return;
-      const b = $('#spRemove'); b.disabled = true; b.innerHTML = spinner();
-      try { await apiPost('removeStaffPassword', { contact_id: id }); closeSheet(); toast('✓ 已停用 ' + x.name + ' 的登入'); await loadData(true); }
-      catch (e) { if (e.code === 401) return doLogout('密碼已失效或錯誤，請重新登入'); toast(e.message, 5000); b.disabled = false; b.textContent = '🚫 停用這位員工的登入（離職時用）'; }
+    if ($('#spRemove')) $('#spRemove').onclick = () => {
+      if (!confirm('確定停用 ' + x.name + ' 的登入？\n他的手機會立刻無法使用，未使用的邀請也會一併作廢；之後可以再重新邀請或設定密碼。')) return;
+      guard($('#spRemove'), '', async () => { await apiPost('removeStaffPassword', { contact_id: id }); closeSheet(); toast('✓ 已停用 ' + x.name + ' 的登入'); await loadData(true); });
     };
+  }
+
+  /* ---------- 邀請連結：員工打開連結、自己設定密碼 ---------- */
+  let INV = null;   // { code, api, name }
+  function parseInvite(hash) {
+    const m = /invite=([A-Za-z0-9]+)/.exec(hash || ''), a = /api=([^&]+)/.exec(hash || '');
+    if (!m || !a) return null;
+    try { return { code: m[1], api: decodeURIComponent(a[1]) }; } catch (e) { return null; }
+  }
+  function clearHash() {
+    try { if (window.history && window.history.replaceState && window.location) window.history.replaceState(null, '', String(window.location.href).split('#')[0]); } catch (e) { /* 忽略 */ }
+  }
+  function showInviteSec() {
+    $('#boot').classList.add('hidden'); $('#app').classList.add('hidden');
+    const l = $('#login'); l.classList.add('hidden'); l.classList.remove('flex');
+    const v = $('#inviteSec'); v.classList.remove('hidden'); v.classList.add('flex');
+  }
+  const inviteRequest = (api, action, data) => request(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: action, data: data }) });
+
+  async function startInvite(inv) {
+    INV = inv; showInviteSec();
+    $('#inviteBody').innerHTML = '<div class="flex items-center justify-center gap-2 py-6 text-sm text-slate-500">' + spinner() + '確認邀請中…</div>';
+    try {
+      const r = await inviteRequest(inv.api, 'inviteInfo', { code: inv.code });
+      INV.name = r.name; renderInvite('');
+    } catch (e) {
+      $('#inviteBody').innerHTML = '<p class="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">' + esc(e.message) + '</p>' +
+        '<button id="ivToLogin" class="btn-ghost w-full">改用一般登入</button>';
+      $('#ivToLogin').onclick = () => { INV = null; clearHash(); const v = $('#inviteSec'); v.classList.add('hidden'); v.classList.remove('flex'); showLogin(); };
+    }
+  }
+  function renderInvite(err) {
+    $('#inviteBody').innerHTML =
+      '<div class="text-center"><p class="text-lg font-bold">你好，' + esc(INV.name) + '</p><p class="mt-1 text-sm text-slate-500">請設定你自己的登入密碼</p></div>' +
+      fi('ivPw', '新密碼（至少 6 個字元）', inp('ivPw', 'password', 'autocomplete="new-password"')) +
+      fi('ivPw2', '再輸入一次', inp('ivPw2', 'password', 'autocomplete="new-password"')) +
+      '<p id="ivErr" class="' + (err ? '' : 'hidden ') + 'rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">' + esc(err) + '</p>' +
+      '<button id="ivSubmit" class="btn">完成設定並登入</button>' +
+      '<p class="text-center text-xs text-slate-400">密碼只有你自己知道，連管理層也看不到。請不要告訴別人。</p>';
+    $('#ivSubmit').onclick = submitInvite;
+  }
+  async function submitInvite() {
+    const pw = $('#ivPw').value;
+    const fail = m => { const e = $('#ivErr'); e.textContent = m; e.classList.remove('hidden'); };
+    if (pw.length < 6) return fail('密碼至少要 6 個字元');
+    if (pw !== pw.trim()) return fail('密碼前後不能有空白');
+    if (pw !== $('#ivPw2').value) return fail('兩次輸入的密碼不一樣');
+    const btn = $('#ivSubmit'); btn.disabled = true; btn.innerHTML = spinner('light') + ' 設定中…';
+    try {
+      await inviteRequest(INV.api, 'redeemInvite', { code: INV.code, password: pw });
+      lsSet(LS.url, INV.api); lsSet(LS.token, pw);
+      S.url = INV.api; S.token = pw; INV = null; clearHash();
+      const v = $('#inviteSec'); v.classList.add('hidden'); v.classList.remove('flex');
+      initUI(); showApp(); renderDash(); renderLogs(true);
+      await loadData(); toast('✓ 密碼已設定，歡迎使用');
+    } catch (e) { btn.disabled = false; btn.textContent = '完成設定並登入'; fail(e.message); }
   }
 
   // 員工的「請款」頁：新增請款、看自己的請款單
@@ -2291,6 +2402,8 @@
 
   // 啟動：有儲存的憑證就自動登入
   (function boot() {
+    const inv = parseInvite(window.location && window.location.hash);
+    if (inv) { startInvite(inv); return; }
     const url = lsGet(LS.url), token = lsGet(LS.token);
     if (!url || !token) { showLogin(); return; }
     S.url = url; S.token = token;
